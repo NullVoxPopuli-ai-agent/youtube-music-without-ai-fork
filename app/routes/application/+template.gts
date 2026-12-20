@@ -4,6 +4,7 @@ import { ThemeToggle } from "nvp.ui/theme-toggle";
 
 import { AccountButton } from "#components/account-button.gts";
 import { AutoplayToggle } from "#components/autoplay-toggle.gts";
+import { HeaderMenu } from "#components/header-menu.gts";
 import { HeaderSearch } from "#components/header-search.gts";
 import { LastSkipped } from "#components/last-skipped.gts";
 import { Player } from "#components/player.gts";
@@ -22,8 +23,13 @@ import { Workspace } from "#components/workspace.gts";
         </:left>
         <:right>
           <HeaderSearch />
-          <TileToggles />
-          <AutoplayToggle />
+          <span class="full">
+            <TileToggles />
+            <AutoplayToggle />
+          </span>
+          <span class="compact">
+            <HeaderMenu />
+          </span>
           <AccountButton />
           <ThemeToggle />
         </:right>
@@ -49,6 +55,28 @@ import { Workspace } from "#components/workspace.gts";
       flex-direction: column;
       min-block-size: 100dvh;
       container-type: inline-size;
+    }
+
+    /**
+     * The header buttons, or one ⋮ menu with all of them when the header has no room.
+     * The name and the buttons need about 80rem.
+     */
+    .full {
+      display: contents;
+    }
+
+    .compact {
+      display: none;
+    }
+
+    @container (width < 82rem) {
+      .full {
+        display: none;
+      }
+
+      .compact {
+        display: contents;
+      }
     }
 
     .name {
