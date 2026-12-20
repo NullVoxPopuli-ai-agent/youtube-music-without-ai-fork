@@ -7,6 +7,7 @@ import { Menu } from "nvp.ui/menu";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import MoreIcon from "~icons/material-symbols/more-vert";
+import ExternalIcon from "~icons/material-symbols/open-in-new";
 
 import type AccountService from "#services/account.ts";
 import type BrowseService from "#services/browse.ts";
@@ -130,19 +131,31 @@ export class SongMenu extends Component<Signature> {
           @href="https://music.youtube.com/watch?v={{@id}}"
           target="_blank"
           rel="noopener noreferrer"
-        >Open song</items.LinkItem>
+        ><span class="external">Open song<ExternalIcon
+              class="external-icon"
+              aria-hidden="true"
+            /></span></items.LinkItem>
         {{#if this.account.configured}}
           <items.Item
             @onSelect={{fn this.browse.openOnYouTubeMusic @id "album"}}
             data-test-music="album"
-          >Go to album</items.Item>
+          ><span class="external">Go to album<ExternalIcon
+                class="external-icon"
+                aria-hidden="true"
+              /></span></items.Item>
           <items.Item
             @onSelect={{fn this.browse.openOnYouTubeMusic @id "artist"}}
             data-test-music="artist"
-          >Go to artist</items.Item>
+          ><span class="external">Go to artist<ExternalIcon
+                class="external-icon"
+                aria-hidden="true"
+              /></span></items.Item>
         {{/if}}
         <items.Item @onSelect={{fn this.copy "music"}} data-test-copy="music">
-          Copy link
+          <span class="external">Copy link<ExternalIcon
+              class="external-icon"
+              aria-hidden="true"
+            /></span>
         </items.Item>
         <items.Separator />
         <div class="group" role="presentation">On YouTube</div>
@@ -150,9 +163,15 @@ export class SongMenu extends Component<Signature> {
           @href="https://www.youtube.com/watch?v={{@id}}"
           target="_blank"
           rel="noopener noreferrer"
-        >Open video</items.LinkItem>
+        ><span class="external">Open video<ExternalIcon
+              class="external-icon"
+              aria-hidden="true"
+            /></span></items.LinkItem>
         <items.Item @onSelect={{fn this.copy "youtube"}} data-test-copy="youtube">
-          Copy link
+          <span class="external">Copy link<ExternalIcon
+              class="external-icon"
+              aria-hidden="true"
+            /></span>
         </items.Item>
       </m.Content>
     </Menu>
@@ -166,6 +185,24 @@ export class SongMenu extends Component<Signature> {
       .trigger :global(svg) {
         inline-size: 1.25rem;
         block-size: 1.25rem;
+      }
+
+      /**
+       * The items that leave the app: the text, and the external link icon at the end.
+       */
+      .external {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--gap-3);
+      }
+
+      .external-icon {
+        flex: none;
+        inline-size: 0.875rem;
+        block-size: 0.875rem;
+        opacity: 0.7;
       }
 
       /**

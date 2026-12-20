@@ -418,7 +418,11 @@ export class NowPlaying extends Component {
         }
       }
 
-      .controls :global(svg) {
+      /**
+       * Large icons for the controls, and not for the items of the open ⋮ menu, which renders here too.
+       */
+      .center :global(svg),
+      .end :global(.nvp__button svg) {
         inline-size: 2rem;
         block-size: 2rem;
       }
