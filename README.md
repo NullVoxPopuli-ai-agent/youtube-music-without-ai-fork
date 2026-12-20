@@ -40,6 +40,7 @@ Each dislike costs 50 of the 10,000 quota units that the project gets each day, 
 - Undo takes the dislike back and stops the skips for that artist. The app keeps the skipped songs and the Undo list in this browser.
 
 <!-- ember.nvp:start -->
+
 ## Development
 
 See [AGENTS.md](./AGENTS.md) for the scripts, the project layout and the conventions.
