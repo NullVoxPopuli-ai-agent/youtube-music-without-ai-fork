@@ -5,6 +5,7 @@ import { service } from "@ember/service";
 import { ToggleButton } from "nvp.ui/toggle-button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { SongMenu } from "#components/song-menu.gts";
 import FlaggedIcon from "~icons/material-symbols/flag";
 import FlagIcon from "~icons/material-symbols/flag-outline";
 import DislikedIcon from "~icons/material-symbols/thumb-down";
@@ -26,7 +27,8 @@ interface Signature {
 }
 
 /**
- * The buttons that each list of songs has: a "suspected AI" flag, and a thumbs down.
+ * The buttons that each list of songs has: a "suspected AI" flag, a thumbs down,
+ * and the "more" menu with the other actions.
  */
 export class SongActions extends Component<Signature> {
   @service declare account: AccountService;
@@ -95,6 +97,7 @@ export class SongActions extends Component<Signature> {
           <DislikeIcon aria-hidden="true" />
         {{/if}}
       </ToggleButton>
+      <SongMenu @id={{@id}} />
       {{#if this.error}}
         <span class="error" role="alert">{{this.error}}</span>
       {{/if}}

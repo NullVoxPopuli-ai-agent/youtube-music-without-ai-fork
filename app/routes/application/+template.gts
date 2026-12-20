@@ -4,6 +4,7 @@ import { ThemeToggle } from "nvp.ui/theme-toggle";
 
 import { AccountButton } from "#components/account-button.gts";
 import { Player } from "#components/player.gts";
+import { PlaylistPicker } from "#components/playlist-picker.gts";
 import { TileToggles } from "#components/tile-toggles.gts";
 import { Workspace } from "#components/workspace.gts";
 
@@ -27,6 +28,7 @@ import { Workspace } from "#components/workspace.gts";
 
     {{! After the tiles, so that its anchor in the Now playing tile is on the page first. }}
     <Player />
+    <PlaylistPicker />
   </Shell>
 
   {{outlet}}

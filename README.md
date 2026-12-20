@@ -41,6 +41,8 @@ Each song in a list has two buttons:
 - The flag marks the song as "Suspected AI". The song still plays. The flag is a note for you. For the song that plays now, the flag is the "AI?" button on the top right corner of the video.
 - The thumbs down tells YouTube that you do not like the song. The radio then skips it.
 
+The ⋮ button opens a menu with more actions: thumbs up, thumbs down, the flag, "Add to playlist…" and "Open in YouTube Music". The song that plays now has this menu too.
+
 <p>
   <img src="docs/screenshots/phone-now-playing-light.png" alt="Now playing on a phone, light mode" width="200">
   <img src="docs/screenshots/phone-now-playing-dark.png" alt="Now playing on a phone, dark mode" width="200">

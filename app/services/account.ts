@@ -2,9 +2,12 @@ import { tracked } from "@glimmer/tracking";
 import Service from "@ember/service";
 
 import {
+  addToPlaylist,
   getRating,
   GOOGLE_CLIENT_ID,
+  listPlaylists,
   loadGoogleIdentity,
+  type Playlist,
   rateVideo,
   type Rating,
   SignInRequired,
@@ -77,6 +80,25 @@ export default class AccountService extends Service {
 
     if (token) void loadGoogleIdentity().then((google) => google.accounts.oauth2.revoke(token));
   };
+
+  /**
+   * Call it from a click: without a sign-in, it opens Google's sign-in window,
+   * and the browser allows that window only during a click.
+   */
+  async ensureSignedIn() {
+    if (this.signedIn) return;
+
+    this.signIn();
+    await this.signingIn;
+  }
+
+  async playlists(): Promise<Playlist[]> {
+    return this.#withToken((token) => listPlaylists(token));
+  }
+
+  async addToPlaylist(playlistId: string, videoId: string) {
+    await this.#withToken((token) => addToPlaylist(token, playlistId, videoId));
+  }
 
   async rate(id: string, rating: Rating) {
     await this.#withToken((token) => rateVideo(token, id, rating));

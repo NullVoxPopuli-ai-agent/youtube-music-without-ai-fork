@@ -8,6 +8,7 @@ import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { Scrubber } from "#components/scrubber.gts";
+import { SongMenu } from "#components/song-menu.gts";
 import { aspectOf, WIDE } from "#utils/youtube.ts";
 import PauseIcon from "~icons/material-symbols/pause-rounded";
 import PlayIcon from "~icons/material-symbols/play-arrow-rounded";
@@ -213,6 +214,9 @@ export class NowPlaying extends Component {
             <LikeIcon aria-hidden="true" />
           {{/if}}
         </Button>
+        {{#if this.radio.current}}
+          <SongMenu @id={{this.radio.current}} />
+        {{/if}}
       </div>
 
       {{#if this.ratingError}}

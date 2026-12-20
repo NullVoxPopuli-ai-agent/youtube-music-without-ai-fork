@@ -64,10 +64,7 @@ export default class RatingsService extends Service {
    * Call it from a click: without a sign-in, it opens Google's sign-in window first.
    */
   async rate(id: string, rating: Rating) {
-    if (!this.account.signedIn) {
-      this.account.signIn();
-      await this.account.signingIn;
-    }
+    await this.account.ensureSignedIn();
 
     const before = this.#known.get(id);
 

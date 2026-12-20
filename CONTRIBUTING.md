@@ -48,7 +48,7 @@ The thumbs up and thumbs down buttons need an OAuth client of your own. The radi
 
 The client ID is not a secret. It goes into the build.
 
-Each like or dislike costs 50 of the 10,000 quota units that the project gets each day, so about 200 a day. Reading the rating of the song that plays costs 1 unit. Lists show only the ratings that this browser knows, with no call. The sign-in lasts about an hour.
+Each like or dislike costs 50 of the 10,000 quota units that the project gets each day, so about 200 a day. Reading the rating of the song that plays costs 1 unit. "Add to playlist…" reads the playlists of the account once for each sign-in (1 unit), and each song that it adds costs 50 units. The YouTube Data API cannot save a song to the YouTube Music library, so that menu item is not available. Lists show only the ratings that this browser knows, with no call. The sign-in lasts about an hour.
 
 ## How it decides
 

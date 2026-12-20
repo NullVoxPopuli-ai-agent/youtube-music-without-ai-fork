@@ -107,3 +107,53 @@ export async function getRating(token: string, id: string): Promise<Rating> {
 
   return rating === "like" || rating === "dislike" ? rating : "none";
 }
+
+export interface Playlist {
+  id: string;
+  title: string;
+  count: number;
+}
+
+/**
+ * The playlists of the signed-in account, up to 50. It costs 1 quota unit.
+ */
+export async function listPlaylists(token: string): Promise<Playlist[]> {
+  const url =
+    "https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&mine=true&maxResults=50";
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+
+  if (response.status === 401) throw new SignInRequired("Sign in again to see your playlists.");
+  if (!response.ok) throw new Error(`YouTube did not give the playlists (${response.status}).`);
+
+  const body = (await response.json()) as {
+    items?: { id: string; snippet: { title: string }; contentDetails: { itemCount: number } }[];
+  };
+
+  return (body.items ?? []).map((item) => ({
+    id: item.id,
+    title: item.snippet.title,
+    count: item.contentDetails.itemCount,
+  }));
+}
+
+/**
+ * Adds a video to the end of a playlist. It costs 50 quota units.
+ */
+export async function addToPlaylist(token: string, playlistId: string, videoId: string) {
+  const response = await fetch("https://www.googleapis.com/youtube/v3/playlistItems?part=snippet", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      snippet: { playlistId, resourceId: { kind: "youtube#video", videoId } },
+    }),
+  });
+
+  if (response.status === 401) throw new SignInRequired("Sign in again to add to a playlist.");
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => undefined)) as
+      { error?: { message?: string } } | undefined;
+
+    throw new Error(body?.error?.message ?? `YouTube did not add the song (${response.status}).`);
+  }
+}
