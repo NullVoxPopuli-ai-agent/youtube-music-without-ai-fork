@@ -91,3 +91,19 @@ export async function rateVideo(token: string, id: string, rating: Rating): Prom
     throw new Error(body?.error?.message ?? `YouTube refused the rating (${response.status}).`);
   }
 }
+
+/**
+ * The rating of a video by the signed-in account. It costs 1 quota unit.
+ */
+export async function getRating(token: string, id: string): Promise<Rating> {
+  const url = `https://www.googleapis.com/youtube/v3/videos/getRating?id=${encodeURIComponent(id)}`;
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+
+  if (response.status === 401) throw new SignInRequired("Sign in again to rate songs.");
+  if (!response.ok) throw new Error(`YouTube did not give the rating (${response.status}).`);
+
+  const body = (await response.json()) as { items?: { rating?: string }[] };
+  const rating = body.items?.[0]?.rating;
+
+  return rating === "like" || rating === "dislike" ? rating : "none";
+}

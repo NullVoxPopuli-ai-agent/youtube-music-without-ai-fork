@@ -2,6 +2,7 @@ import { tracked } from "@glimmer/tracking";
 import Service from "@ember/service";
 
 import {
+  getRating,
   GOOGLE_CLIENT_ID,
   loadGoogleIdentity,
   rateVideo,
@@ -78,10 +79,21 @@ export default class AccountService extends Service {
   };
 
   async rate(id: string, rating: Rating) {
-    if (!this.token) throw new SignInRequired("Sign in to send dislikes.");
+    await this.#withToken((token) => rateVideo(token, id, rating));
+  }
+
+  async ratingOf(id: string): Promise<Rating> {
+    return this.#withToken((token) => getRating(token, id));
+  }
+
+  /**
+   * A token that Google refused is old, so the next call asks the user to sign in again.
+   */
+  async #withToken<T>(call: (token: string) => Promise<T>): Promise<T> {
+    if (!this.token) throw new SignInRequired("Sign in to rate songs on YouTube.");
 
     try {
-      await rateVideo(this.token, id, rating);
+      return await call(this.token);
     } catch (error) {
       if (error instanceof SignInRequired) this.token = undefined;
 

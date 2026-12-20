@@ -1,4 +1,5 @@
 import Component from "@glimmer/component";
+import { tracked } from "@glimmer/tracking";
 import { service } from "@ember/service";
 
 import { Badge } from "nvp.ui/badge";
@@ -10,9 +11,16 @@ import PauseIcon from "~icons/material-symbols/pause-rounded";
 import PlayIcon from "~icons/material-symbols/play-arrow-rounded";
 import NextIcon from "~icons/material-symbols/skip-next-rounded";
 import PreviousIcon from "~icons/material-symbols/skip-previous-rounded";
+import DislikedIcon from "~icons/material-symbols/thumb-down";
+import DislikeIcon from "~icons/material-symbols/thumb-down-outline";
+import LikedIcon from "~icons/material-symbols/thumb-up";
+import LikeIcon from "~icons/material-symbols/thumb-up-outline";
 
+import type AccountService from "#services/account.ts";
 import type DislikesService from "#services/dislikes.ts";
 import type RadioService from "#services/radio.ts";
+import type RatingsService from "#services/ratings.ts";
+import type { Rating } from "#utils/google.ts";
 
 /**
  * The song that plays, its controls, and the last song that the radio skipped.
@@ -21,6 +29,13 @@ import type RadioService from "#services/radio.ts";
 export class NowPlaying extends Component {
   @service declare radio: RadioService;
   @service declare dislikes: DislikesService;
+  @service declare account: AccountService;
+  @service declare ratings: RatingsService;
+
+  /**
+   * The last Like or Dislike click, for its error.
+   */
+  @tracked rating: Promise<void> | undefined;
 
   get state() {
     const id = this.radio.current;
@@ -42,6 +57,53 @@ export class NowPlaying extends Component {
 
   get noPlayer() {
     return this.radio.player ? undefined : "Start a radio first";
+  }
+
+  get noRating() {
+    if (!this.account.configured) return "Google sign-in is not set up for this app yet";
+
+    return this.radio.current ? undefined : "Start a radio first";
+  }
+
+  get current(): Rating | undefined {
+    const id = this.radio.current;
+
+    return id ? this.ratings.ratingOf(id) : undefined;
+  }
+
+  get liked() {
+    return this.current === "like";
+  }
+
+  get disliked() {
+    return this.current === "dislike";
+  }
+
+  get ratingError() {
+    const error = this.rating ? getPromiseState(this.rating).error : undefined;
+
+    return error ? (error.original as Error | undefined)?.message : undefined;
+  }
+
+  toggleLike = () => {
+    this.#rate(this.liked ? "none" : "like");
+  };
+
+  /**
+   * As in YouTube Music, a dislike also skips the song.
+   */
+  toggleDislike = () => {
+    this.#rate(this.disliked ? "none" : "dislike");
+  };
+
+  #rate(rating: Rating) {
+    const id = this.radio.current;
+
+    if (!id) return;
+
+    this.rating = this.ratings.rate(id, rating).then(() => {
+      if (rating === "dislike" && this.radio.current === id) this.radio.skip();
+    });
   }
 
   <template>
@@ -67,6 +129,21 @@ export class NowPlaying extends Component {
       </div>
 
       <div class="controls" role="group" aria-label="Player controls">
+        <Button
+          @variant="bare"
+          @tooltip="Dislike, and skip"
+          @disabled={{this.noRating}}
+          @onClick={{this.toggleDislike}}
+          aria-label="Dislike"
+          aria-pressed={{if this.disliked "true" "false"}}
+          data-test-dislike-button
+        >
+          {{#if this.disliked}}
+            <DislikedIcon aria-hidden="true" />
+          {{else}}
+            <DislikeIcon aria-hidden="true" />
+          {{/if}}
+        </Button>
         <Button
           @variant="bare"
           @tooltip="Previous"
@@ -100,7 +177,26 @@ export class NowPlaying extends Component {
         >
           <NextIcon aria-hidden="true" />
         </Button>
+        <Button
+          @variant="bare"
+          @tooltip="Like"
+          @disabled={{this.noRating}}
+          @onClick={{this.toggleLike}}
+          aria-label="Like"
+          aria-pressed={{if this.liked "true" "false"}}
+          data-test-like-button
+        >
+          {{#if this.liked}}
+            <LikedIcon aria-hidden="true" />
+          {{else}}
+            <LikeIcon aria-hidden="true" />
+          {{/if}}
+        </Button>
       </div>
+
+      {{#if this.ratingError}}
+        <p class="error" role="alert">{{this.ratingError}}</p>
+      {{/if}}
 
       {{#if this.lastSkipped}}
         <p class="skipped" data-test-last-skipped>
@@ -188,6 +284,12 @@ export class NowPlaying extends Component {
       .controls .play {
         border-radius: 50%;
         padding: var(--padding-2);
+      }
+
+      .error {
+        margin: 0;
+        color: var(--color-danger);
+        text-align: center;
       }
 
       .skipped {
