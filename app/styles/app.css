@@ -9,8 +9,7 @@
 html:root,
 html .theme-light {
   --font: "Roboto", "Arial", sans-serif;
-  --radius: 0.75rem;
-  --button-border-radius: 1.125rem;
+  --radius: 0.25rem;
 
   --color-text: #0f0f0f;
   --color-primary: #ff0033;

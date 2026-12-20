@@ -31,7 +31,7 @@ zoundhub.com does not allow calls from other sites, so the update check goes thr
 
 ## Likes and dislikes on YouTube
 
-The thumbs up and thumbs down buttons, and the dislikes of skipped songs, need an OAuth client of your own. The sign-in runs in the browser, with Google Identity Services, so the app needs no server for it. This takes about 10 minutes, once.
+The thumbs up and thumbs down buttons need an OAuth client of your own. The radio skips songs without one: it never sends a dislike by itself, because each one costs quota. The sign-in runs in the browser, with Google Identity Services, so the app needs no server for it. This takes about 10 minutes, once.
 
 1. Open https://console.cloud.google.com/ and make a project.
 2. In "APIs & Services", enable "YouTube Data API v3".
@@ -48,7 +48,7 @@ The thumbs up and thumbs down buttons, and the dislikes of skipped songs, need a
 
 The client ID is not a secret. It goes into the build.
 
-Each like or dislike costs 50 of the 10,000 quota units that the project gets each day, so about 200 a day. Reading the rating of the song that plays costs 1 unit. The sign-in lasts about an hour. Skipped songs wait in the list as "Not sent" until you sign in again.
+Each like or dislike costs 50 of the 10,000 quota units that the project gets each day, so about 200 a day. Reading the rating of the song that plays costs 1 unit. Lists show only the ratings that this browser knows, with no call. The sign-in lasts about an hour.
 
 ## How it decides
 
@@ -56,8 +56,10 @@ Each like or dislike costs 50 of the 10,000 quota units that the project gets ea
 - Each song in the mix is looked up with YouTube's oEmbed endpoint for its title and channel.
 - The channel name (without " - Topic" or "VEVO") or the part of the title before " - " must equal an artist name on the list. Case and spaces do not count.
 - The default skips artists that Zoundhub rates 4 or 5, which Zoundhub calls "AI flagged". The setting is in the URL (`?minRating=3`).
-- Undo takes the dislike back and stops the skips for that artist.
-- The skipped songs, the Undo list and the tile layout are in `localStorage`.
+- The radio also skips songs that the user gave a thumbs down. This browser keeps those ratings, so the radio skips them after a reload too.
+- A "suspected AI" flag changes nothing in the radio. It is a note in the lists.
+- Undo stops the skips for that artist, and takes back a thumbs down of that song.
+- The skipped songs, the ratings, the flags, the Undo list, the shown tiles and the tile layout are in `localStorage`.
 
 ## Colors
 
@@ -65,7 +67,8 @@ Each like or dislike costs 50 of the 10,000 quota units that the project gets ea
 
 ## Layout
 
-- On a wide screen, the tiles are an nvp.ui `TileTree`. The layout is saved under `radio-filter/layout`.
+- On a wide screen, the tiles are an nvp.ui `TileTree`. The layout is saved under `radio-filter/layout-2`.
+- Skipped songs, Stats and Settings are hidden on the first visit. The toggles in the header show them.
 - On a narrow screen, the tiles stack in one column.
 - The player box takes the shape of the video, so a vertical video gets a tall box, up to 60% of the screen height. The shape comes from the `oar2.jpg` thumbnail ("original aspect ratio"), because the IFrame API and oEmbed do not give it. YouTube does not document that thumbnail. Without it, the box is 16:9.
 - The tiles move their content in the page, and an iframe that moves loads again. So the YouTube player is outside the tiles, and CSS anchor positioning puts it over the screen of the Now playing tile (`anchor-name: --radio-screen`).

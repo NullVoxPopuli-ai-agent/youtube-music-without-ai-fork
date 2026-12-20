@@ -4,17 +4,19 @@ import { ThemeToggle } from "nvp.ui/theme-toggle";
 
 import { AccountButton } from "#components/account-button.gts";
 import { Player } from "#components/player.gts";
+import { TileToggles } from "#components/tile-toggles.gts";
 import { Workspace } from "#components/workspace.gts";
 
 <template>
   {{! Shell keeps the theme class on <body> in step with the ThemeToggle. }}
   <Shell>
     <div class="app">
-      <Header @position="top">
+      <Header @position="top" class="top">
         <:left>
           <h1 class="name">Radio filter</h1>
         </:left>
         <:right>
+          <TileToggles />
           <AccountButton />
           <ThemeToggle />
         </:right>
@@ -40,6 +42,16 @@ import { Workspace } from "#components/workspace.gts";
       margin: 0;
       white-space: nowrap;
       font-size: 1.25rem;
+    }
+
+    /**
+     * On a phone, the buttons go to a second row instead of past the edge of the screen.
+     */
+    @media (width < 30rem) {
+      .top {
+        flex-wrap: wrap;
+        row-gap: var(--gap-2);
+      }
     }
 
     /**

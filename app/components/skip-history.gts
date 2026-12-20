@@ -4,45 +4,22 @@ import { service } from "@ember/service";
 import { Badge } from "nvp.ui/badge";
 import { Button } from "nvp.ui/button";
 
-import type DislikesService from "#services/dislikes.ts";
-import type { DislikeState } from "#services/dislikes.ts";
+import { SongActions } from "#components/song-actions.gts";
 
-const LABELS: Record<DislikeState, string> = {
-  waiting: "Not sent",
-  sending: "Sending",
-  sent: "Disliked",
-  failed: "Failed",
-  undone: "Undone",
-};
-
-const VARIANTS: Record<DislikeState, "danger" | "primary" | "secondary" | "default"> = {
-  waiting: "default",
-  sending: "default",
-  sent: "primary",
-  failed: "danger",
-  undone: "secondary",
-};
-
-function label(state: DislikeState) {
-  return LABELS[state];
-}
-
-function variant(state: DislikeState) {
-  return VARIANTS[state];
-}
+import type SkipsService from "#services/skips.ts";
 
 /**
- * The songs that the radio skipped, and where their dislikes are.
+ * The songs that the radio skipped. Each one can get a thumbs down, or an Undo.
  */
-export class DislikeLog extends Component {
-  @service declare dislikes: DislikesService;
+export class SkipHistory extends Component {
+  @service declare skips: SkipsService;
 
   <template>
     <div class="log">
-      {{#if this.dislikes.entries.length}}
+      {{#if this.skips.entries.length}}
         <ul class="list">
-          {{#each this.dislikes.entries as |entry|}}
-            <li class="entry" data-test-dislike={{entry.song.id}}>
+          {{#each this.skips.entries as |entry|}}
+            <li class="entry" data-test-skip={{entry.song.id}}>
               <span class="text">
                 <a
                   class="title"
@@ -63,18 +40,17 @@ export class DislikeLog extends Component {
                     {{entry.artist.name}}</a>, rating
                   {{entry.artist.rating}}
                 </span>
-                {{#if entry.error}}
-                  <span class="error">{{entry.error}}</span>
-                {{/if}}
               </span>
-              <Badge @variant={{variant entry.state}}>{{label entry.state}}</Badge>
-              {{#unless (eq entry.state "undone")}}
+              {{#if entry.undone}}
+                <Badge @variant="secondary">Undone</Badge>
+              {{else}}
+                <SongActions @id={{entry.song.id}} />
                 <Button
                   @variant="bare"
-                  @tooltip="Not AI: take the dislike back and stop skipping this artist"
-                  @onClick={{fn this.dislikes.undo entry}}
+                  @tooltip="Not AI: stop skipping this artist"
+                  @onClick={{fn this.skips.undo entry}}
                 >Undo</Button>
-              {{/unless}}
+              {{/if}}
             </li>
           {{/each}}
         </ul>
@@ -119,11 +95,6 @@ export class DislikeLog extends Component {
 
       .author a {
         color: inherit;
-      }
-
-      .error {
-        font-size: 0.875rem;
-        color: var(--color-danger);
       }
 
       .empty {

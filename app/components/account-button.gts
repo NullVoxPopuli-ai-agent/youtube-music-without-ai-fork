@@ -5,15 +5,12 @@ import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import type AccountService from "#services/account.ts";
-import type DislikesService from "#services/dislikes.ts";
 
 /**
- * Sign-in for dislikes. Without it, the radio still skips songs,
- * and the dislikes wait in the list.
+ * Sign-in for thumbs up and thumbs down. Without it, the radio still skips songs.
  */
 export class AccountButton extends Component {
   @service declare account: AccountService;
-  @service declare dislikes: DislikesService;
 
   get error() {
     const promise = this.account.signingIn;
@@ -22,34 +19,16 @@ export class AccountButton extends Component {
     return error ? (error.original as Error | undefined)?.message : undefined;
   }
 
-  get waiting() {
-    return this.dislikes.waiting.length;
-  }
-
-  get signInHint() {
-    const { waiting } = this;
-
-    if (waiting === 0) return "Sign in with Google to like and dislike songs on YouTube";
-    if (waiting === 1) return "Sign in with Google to send the dislike of 1 skipped song";
-
-    return `Sign in with Google to send the dislikes of ${waiting} skipped songs`;
-  }
-
   <template>
     {{#if this.account.signedIn}}
       <Button @variant="bare" @onClick={{this.account.signOut}}>Sign out</Button>
     {{else if this.account.configured}}
       <Button
         @variant="primary"
-        @onClick={{this.dislikes.signInAndSend}}
-        @tooltip={{this.signInHint}}
+        @onClick={{this.account.signIn}}
+        @tooltip="Sign in with Google to give thumbs up and thumbs down on YouTube"
         data-test-sign-in
-      >
-        Sign in
-        {{#if this.waiting}}
-          ({{this.waiting}})
-        {{/if}}
-      </Button>
+      >Sign in</Button>
     {{else}}
       <Button @disabled="Google sign-in is not set up for this app yet. See CONTRIBUTING.md.">Sign
         in</Button>

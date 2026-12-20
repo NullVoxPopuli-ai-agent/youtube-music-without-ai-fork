@@ -3,6 +3,7 @@ import { service } from "@ember/service";
 
 import { Button } from "nvp.ui/button";
 
+import { SongActions } from "#components/song-actions.gts";
 import { SongRow } from "#components/song-row.gts";
 
 import type RadioService from "#services/radio.ts";
@@ -28,10 +29,20 @@ export class UpNext extends Component {
         <ol class="list">
           {{#each this.upNext key="id" as |item|}}
             <li>
-              <SongRow @id={{item.id}} as |blocked|>
-                {{#unless blocked}}
-                  <Button @variant="bare" @onClick={{fn this.radio.playAt item.index}}>Play</Button>
-                {{/unless}}
+              <SongRow @id={{item.id}} as |skipped|>
+                <span class="controls">
+                  <SongActions @id={{item.id}} @flag={{true}} />
+                  {{#if skipped}}
+                    {{! Keeps the buttons in line with the rows that have Play. }}
+                    <span class="play"></span>
+                  {{else}}
+                    <Button
+                      class="play"
+                      @variant="bare"
+                      @onClick={{fn this.radio.playAt item.index}}
+                    >Play</Button>
+                  {{/if}}
+                </span>
               </SongRow>
             </li>
           {{/each}}
@@ -46,6 +57,16 @@ export class UpNext extends Component {
         margin: 0;
         padding: 0;
         list-style: none;
+      }
+
+      .controls {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--gap-1);
+      }
+
+      .controls .play {
+        min-inline-size: 3.5rem;
       }
 
       .empty {

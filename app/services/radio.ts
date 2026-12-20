@@ -7,7 +7,8 @@ import { PARAMS } from "#utils/params.ts";
 import { mixOf, type Song, songOf } from "#utils/youtube.ts";
 
 import type BlocklistService from "#services/blocklist.ts";
-import type DislikesService from "#services/dislikes.ts";
+import type RatingsService from "#services/ratings.ts";
+import type SkipsService from "#services/skips.ts";
 import type UrlStateService from "#services/url-state.ts";
 import type { ZoundhubArtist } from "#utils/zoundhub.ts";
 
@@ -26,12 +27,14 @@ export interface Match {
  * The radio: a YouTube mix in the embedded player, minus the songs that the block list has.
  *
  * - Before a song plays, the radio looks up its artist.
- *   A blocked song goes to the dislikes, and the player moves to the next song.
+ *   A blocked song goes to the skip history, and the player moves to the next song.
+ *   A song that the user disliked is skipped too.
  * - At the end of a mix, a new mix starts from the last song that played.
  */
 export default class RadioService extends Service {
   @service declare blocklist: BlocklistService;
-  @service declare dislikes: DislikesService;
+  @service declare skips: SkipsService;
+  @service declare ratings: RatingsService;
   @service("url-state") declare urlState: UrlStateService;
 
   @tracked player: YT.Player | undefined;
@@ -107,7 +110,7 @@ export default class RadioService extends Service {
   /**
    * As in other players: a song that played for a few seconds starts again,
    * and else the song before it plays.
-   * Blocked songs are not "before it", because the radio skipped them.
+   * Blocked and disliked songs are not "before it", because the radio skipped them.
    */
   previous = async () => {
     if (!this.player) return;
@@ -126,6 +129,7 @@ export default class RadioService extends Service {
       const match = await this.match(id).catch(() => undefined);
 
       if (match?.artist && this.blocklist.blocks(match.artist)) continue;
+      if (this.ratings.known(id) === "dislike") continue;
 
       this.playAt(index);
 
@@ -133,6 +137,10 @@ export default class RadioService extends Service {
     }
 
     this.player.seekTo(0, true);
+  };
+
+  seek = (seconds: number) => {
+    this.player?.seekTo(seconds, true);
   };
 
   playAt = (index: number) => {
@@ -228,7 +236,13 @@ export default class RadioService extends Service {
     if (this.index !== index) return;
 
     if (song && artist && this.blocklist.blocks(artist)) {
-      this.dislikes.add(song, artist);
+      this.skips.add(song, artist);
+      this.skip();
+
+      return;
+    }
+
+    if (this.ratings.known(id) === "dislike") {
       this.skip();
 
       return;

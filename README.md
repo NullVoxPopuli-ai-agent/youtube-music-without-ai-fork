@@ -9,7 +9,7 @@ A music radio that skips songs made by AI.
 1. You give it a song that you like.
 2. It plays songs like that song, one after another.
 3. It skips songs by artists on the [Zoundhub](https://zoundhub.com) list. Zoundhub lists artists that make music with AI.
-4. If you sign in with Google, it also gives each skipped song a thumbs down on YouTube.
+4. You can mark songs that sound like AI, and give songs a thumbs down. The radio skips songs with a thumbs down.
 
 ## How to use it
 
@@ -20,14 +20,24 @@ A music radio that skips songs made by AI.
 
 ## The parts of the screen
 
-- Now playing: the song that plays now. It has buttons for thumbs down, back, pause, next and thumbs up. A thumbs down also skips the song.
+- Now playing: the song that plays now. It has a bar that shows the time. Drag the bar to go to another part of the song. The buttons are thumbs down, back, pause, next and thumbs up. A thumbs down also skips the song.
 - Start a radio: the box for the song link.
 - Up next: the songs that come next. A red label means that the radio will skip the song.
-- Skipped songs: the songs that the radio skipped.
-- Stats: how many songs the radio skipped, and the artists that it skipped most.
-- Block list: how sure Zoundhub must be before the radio skips an artist.
+
+The buttons at the top show more boxes:
+
+- The clock button shows the songs that the radio skipped.
+- The bar chart button shows how many songs the radio skipped, and the artists that it skipped most.
+- The sliders button shows the settings: how sure Zoundhub must be before the radio skips an artist.
 
 On a computer, you can drag a box by its title to move it. You can drag the line between two boxes to make one bigger.
+
+## If a song sounds like AI
+
+Each song in a list has two buttons:
+
+- The flag marks the song as "Suspected AI". The song still plays. The flag is a note for you.
+- The thumbs down tells YouTube that you do not like the song. The radio then skips it.
 
 <p>
   <img src="docs/screenshots/phone-now-playing.png" alt="Now playing, on a phone" width="300">
@@ -41,11 +51,12 @@ Zoundhub can be wrong.
 1. Find the song under "Skipped songs".
 2. Click "Undo".
 
-The radio then plays that artist again, and takes the thumbs down back.
+The radio then plays that artist again. If you gave the song a thumbs down, Undo takes it back.
 
 ## Good to know
 
-- The list of skipped songs and the stats stay in this browser only. Another computer or phone does not see them.
+- The radio skips songs by itself, but it does not give a thumbs down by itself. Only you do that.
+- The skipped songs, the flags and the stats stay in this browser only. Another computer or phone does not see them.
 - "Clear list" deletes the skipped songs and the stats.
 - The app has its own copy of the Zoundhub list. When the app opens, it looks for a newer list on Zoundhub and uses it if there is one.
 - Thumbs up and thumbs down on YouTube work only after somebody sets up Google sign-in. See [CONTRIBUTING.md](CONTRIBUTING.md).

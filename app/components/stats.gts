@@ -2,7 +2,8 @@ import Component from "@glimmer/component";
 import { cached } from "@glimmer/tracking";
 import { service } from "@ember/service";
 
-import type DislikesService from "#services/dislikes.ts";
+import type RatingsService from "#services/ratings.ts";
+import type SkipsService from "#services/skips.ts";
 import type { ZoundhubArtist } from "#utils/zoundhub.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -23,7 +24,8 @@ function date(value: string) {
  * Numbers from the list of skipped songs. Songs that the user undid are not AI, so they do not count.
  */
 export class Stats extends Component {
-  @service declare dislikes: DislikesService;
+  @service declare skips: SkipsService;
+  @service declare ratings: RatingsService;
 
   @cached
   get stats() {
@@ -31,20 +33,18 @@ export class Stats extends Component {
     const byArtist = new Map<string, { artist: ZoundhubArtist; songs: number }>();
     let skipped = 0;
     let disliked = 0;
-    let waiting = 0;
     let undone = 0;
     let lastWeek = 0;
     let first: string | undefined;
 
-    for (const entry of this.dislikes.entries) {
-      if (entry.state === "undone") {
+    for (const entry of this.skips.entries) {
+      if (entry.undone) {
         undone++;
         continue;
       }
 
       skipped++;
-      if (entry.state === "sent") disliked++;
-      if (entry.state === "waiting" || entry.state === "failed") waiting++;
+      if (this.ratings.known(entry.song.id) === "dislike") disliked++;
       if (now - Date.parse(entry.at) < 7 * DAY) lastWeek++;
       if (!first || entry.at < first) first = entry.at;
 
@@ -61,7 +61,7 @@ export class Stats extends Component {
       .sort((a, b) => b.songs - a.songs)
       .slice(0, TOP_ARTISTS);
 
-    return { skipped, disliked, waiting, undone, lastWeek, first, topArtists };
+    return { skipped, disliked, artists: byArtist.size, undone, lastWeek, first, topArtists };
   }
 
   <template>
@@ -77,12 +77,12 @@ export class Stats extends Component {
             <dd data-test-stat="last-week">{{count this.stats.lastWeek}}</dd>
           </div>
           <div>
-            <dt>Disliked</dt>
+            <dt>Thumbs down</dt>
             <dd data-test-stat="disliked">{{count this.stats.disliked}}</dd>
           </div>
           <div>
-            <dt>Not sent</dt>
-            <dd data-test-stat="waiting">{{count this.stats.waiting}}</dd>
+            <dt>Artists</dt>
+            <dd data-test-stat="artists">{{count this.stats.artists}}</dd>
           </div>
         </dl>
 

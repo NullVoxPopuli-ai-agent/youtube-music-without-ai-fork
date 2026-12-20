@@ -4,7 +4,9 @@ import { service } from "@ember/service";
 import { Badge } from "nvp.ui/badge";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import type FlagsService from "#services/flags.ts";
 import type RadioService from "#services/radio.ts";
+import type RatingsService from "#services/ratings.ts";
 
 interface Signature {
   Element: HTMLDivElement;
@@ -15,7 +17,7 @@ interface Signature {
     /**
      * Controls at the end of the row.
      */
-    default: [blocked: boolean];
+    default: [skipped: boolean];
   };
 }
 
@@ -24,6 +26,8 @@ interface Signature {
  */
 export class SongRow extends Component<Signature> {
   @service declare radio: RadioService;
+  @service declare flags: FlagsService;
+  @service declare ratings: RatingsService;
 
   get state() {
     return getPromiseState(this.radio.match(this.args.id));
@@ -41,6 +45,22 @@ export class SongRow extends Component<Signature> {
     return this.artist ? this.radio.blocklist.blocks(this.artist) : false;
   }
 
+  get disliked() {
+    return this.ratings.known(this.args.id) === "dislike";
+  }
+
+  get flagged() {
+    return this.flags.has(this.args.id);
+  }
+
+  get skipped() {
+    return this.blocked || this.disliked;
+  }
+
+  get hasBadges() {
+    return this.skipped || this.artist || this.flagged || this.unplayable;
+  }
+
   get unplayable() {
     return this.radio.unplayable.has(this.args.id);
   }
@@ -49,7 +69,8 @@ export class SongRow extends Component<Signature> {
     <div
       class="row"
       data-test-song={{@id}}
-      data-blocked={{if this.blocked "blocked"}}
+      data-blocked={{if this.skipped "blocked"}}
+      data-flagged={{if this.flagged "flagged"}}
       ...attributes
     >
       {{#if this.song.thumbnail}}
@@ -69,35 +90,49 @@ export class SongRow extends Component<Signature> {
         {{/if}}
       </span>
 
-      <span class="badges">
-        {{#if this.blocked}}
-          <Badge @variant="danger" data-test-blocked>
-            Skip: Zoundhub rating
-            {{this.artist.rating}}
-          </Badge>
-        {{else if this.artist}}
-          <Badge data-test-listed>Zoundhub rating {{this.artist.rating}}</Badge>
-        {{/if}}
-        {{#if this.unplayable}}
-          <Badge>Cannot play here</Badge>
-        {{/if}}
-      </span>
+      {{#if this.hasBadges}}
+        <span class="badges">
+          {{#if this.blocked}}
+            <Badge @variant="danger" data-test-blocked>
+              Skip: Zoundhub rating
+              {{this.artist.rating}}
+            </Badge>
+          {{else if this.disliked}}
+            <Badge @variant="danger" data-test-disliked>Skip: you gave a thumbs down</Badge>
+          {{else if this.artist}}
+            <Badge data-test-listed>Zoundhub rating {{this.artist.rating}}</Badge>
+          {{/if}}
+          {{#if this.flagged}}
+            <Badge @variant="secondary" data-test-flagged>Suspected AI</Badge>
+          {{/if}}
+          {{#if this.unplayable}}
+            <Badge>Cannot play here</Badge>
+          {{/if}}
+        </span>
+      {{/if}}
 
-      {{yield this.blocked}}
+      {{yield this.skipped}}
     </div>
 
     <style scoped>
       .row {
         display: grid;
-        grid-template-columns: 4rem minmax(0, 1fr) auto auto;
+        grid-template-columns: 4rem minmax(0, 1fr) auto;
         align-items: center;
         gap: var(--gap-2);
         padding: var(--padding-1);
-        border-radius: var(--radius);
       }
 
       .row[data-blocked] {
         opacity: 0.7;
+      }
+
+      /**
+       * A flag is a note for the user, so the row stands out, but plays as usual.
+       */
+      .row[data-flagged] {
+        background: color-mix(in oklab, var(--color-secondary) 14%, transparent);
+        box-shadow: inset 3px 0 0 var(--color-secondary);
       }
 
       .row[data-blocked] .title {
@@ -109,7 +144,6 @@ export class SongRow extends Component<Signature> {
         inline-size: 4rem;
         aspect-ratio: 16 / 9;
         object-fit: cover;
-        border-radius: calc(var(--radius) / 2);
         background: color-mix(in oklab, var(--color-page-background), var(--color-text) 10%);
       }
 
@@ -133,7 +167,16 @@ export class SongRow extends Component<Signature> {
 
       .badges {
         display: flex;
+        flex-wrap: wrap;
         gap: var(--gap-1);
+      }
+
+      /**
+       * Under the title, so that the title keeps its width next to the buttons.
+       */
+      .badges {
+        grid-column: 2;
+        grid-row: 2;
       }
 
       @media (width < 40rem) {
@@ -143,11 +186,6 @@ export class SongRow extends Component<Signature> {
 
         .thumb {
           inline-size: 3rem;
-        }
-
-        .badges {
-          grid-column: 2;
-          grid-row: 2;
         }
       }
     </style>
