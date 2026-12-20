@@ -68,7 +68,7 @@ jobs:
           missing=""
           [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN (secret)"
           [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID (secret)"
-          [ -n "$VITE_GOOGLE_CLIENT_ID" ] || echo "::warning::VITE_GOOGLE_CLIENT_ID (variable) is not set, so sign-in is off in this deploy."
+          [ -n "$VITE_GOOGLE_CLIENT_ID" ] || echo "::warning::GOOGLE_OAUTH_CLIENT_ID (secret) is not set, so sign-in is off in this deploy."
           if [ -n "$missing" ]; then
             echo "::error::Set these in Settings > Secrets and variables > Actions:$missing. See CONTRIBUTING.md."
             exit 1
@@ -76,14 +76,15 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
       - uses: wyvox/action@v2.0.0
         with:
           node-version: 24
       - run: pnpm build
         env:
-          # Not a secret: it ends up in the built JavaScript. A repository variable, not a secret.
-          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          # Vite writes it into the built JavaScript, where anyone can read it.
+          # It is a secret only so that it lives with the other deploy settings.
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
       # The first deploy makes the project. After that, this says that it exists, and the deploy goes on.
       - name: Make the Pages project
         run: pnpm wrangler pages project create "$PROJECT_NAME" --production-branch=main || echo "The project exists."

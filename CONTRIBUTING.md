@@ -65,11 +65,11 @@ Pages serves `dist`, and sends `index.html` for a URL with no file. One Pages Fu
 
 Set these once, in the GitHub settings of the repository, under "Secrets and variables", then "Actions":
 
-| Name                    | Kind     | Value                                                                        |
-| ----------------------- | -------- | ---------------------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`  | Secret   | A Cloudflare API token with the permission Account → Cloudflare Pages → Edit |
-| `CLOUDFLARE_ACCOUNT_ID` | Secret   | The id in the dashboard URL: `dash.cloudflare.com/<account id>/…`            |
-| `VITE_GOOGLE_CLIENT_ID` | Variable | The OAuth client ID. It is not a secret: it is in the built JavaScript       |
+| Name                     | Kind   | Value                                                                                                              |
+| ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------ |
+| `CLOUDFLARE_API_TOKEN`   | Secret | A Cloudflare API token with the permission Account → Cloudflare Pages → Edit                                       |
+| `CLOUDFLARE_ACCOUNT_ID`  | Secret | The id in the dashboard URL: `dash.cloudflare.com/<account id>/…`                                                  |
+| `GOOGLE_OAUTH_CLIENT_ID` | Secret | The OAuth client ID. The build gives it to Vite as `VITE_GOOGLE_CLIENT_ID`, and it ends up in the built JavaScript |
 
 To try the Pages build on your computer: `pnpm build && pnpm wrangler pages dev dist`, then open `http://localhost:8788`. The YouTube player does not play on `127.0.0.1`.
 
