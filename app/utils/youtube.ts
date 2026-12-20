@@ -1,0 +1,131 @@
+const ID = /^[\w-]{11}$/;
+
+/**
+ * Finds the video id in what a user pastes:
+ *
+ * - a bare id, `dQw4w9WgXcQ`
+ * - `youtube.com/watch?v=<id>`, also on `m.` and `music.`
+ * - `youtube.com/shorts/<id>`, `/embed/<id>`, `/live/<id>`
+ * - `youtu.be/<id>`
+ */
+export function youTubeIdOf(text: string): string | undefined {
+  const input = text.trim();
+
+  if (ID.test(input)) return input;
+
+  let url: URL;
+
+  try {
+    url = new URL(input.includes("://") ? input : `https://${input}`);
+  } catch {
+    return undefined;
+  }
+
+  const host = url.hostname.replace(/^(www|m|music)\./, "");
+  const parts = url.pathname.split("/");
+  let id: string | null | undefined;
+
+  if (host === "youtu.be") {
+    id = parts[1];
+  } else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+    id =
+      parts[1] === "shorts" || parts[1] === "embed" || parts[1] === "live"
+        ? parts[2]
+        : url.searchParams.get("v");
+  }
+
+  return id && ID.test(id) ? id : undefined;
+}
+
+/**
+ * The radio of a song: the mix that YouTube Music plays after it.
+ */
+export function mixOf(id: string): string {
+  return `RDAMVM${id}`;
+}
+
+export interface Song {
+  id: string;
+  title: string;
+
+  /**
+   * The channel name.
+   */
+  author: string;
+  thumbnail: string | undefined;
+}
+
+interface OEmbed {
+  title: string;
+  author_name: string;
+  thumbnail_url?: string;
+}
+
+const songs = new Map<string, Promise<Song | undefined>>();
+
+/**
+ * The title and channel of a video, from YouTube's oEmbed endpoint.
+ * It needs no API key and allows calls from other sites.
+ *
+ * `undefined` for a private or deleted video.
+ */
+export function songOf(id: string): Promise<Song | undefined> {
+  let song = songs.get(id);
+
+  if (!song) {
+    const url = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`;
+
+    song = fetch(url).then(async (response) => {
+      if (!response.ok) return undefined;
+
+      const data = (await response.json()) as OEmbed;
+
+      return { id, title: data.title, author: data.author_name, thumbnail: data.thumbnail_url };
+    });
+
+    /**
+     * A network error can pass, so the next look tries again.
+     */
+    song.catch(() => songs.delete(id));
+    songs.set(id, song);
+  }
+
+  return song;
+}
+
+let api: Promise<typeof YT> | undefined;
+
+/**
+ * Loads the YouTube IFrame Player API once.
+ */
+export function loadYouTubeApi(): Promise<typeof YT> {
+  api ??= new Promise((resolve, reject) => {
+    const previous = window.onYouTubeIframeAPIReady;
+
+    window.onYouTubeIframeAPIReady = () => {
+      previous?.();
+      resolve(YT);
+    };
+
+    const script = document.createElement("script");
+
+    script.src = "https://www.youtube.com/iframe_api";
+    script.async = true;
+
+    script.onerror = () => {
+      api = undefined;
+      script.remove();
+      reject(new Error("The YouTube player did not load. Check the network connection."));
+    };
+
+    document.head.append(script);
+  });
+
+  return api;
+}
+
+declare global {
+  interface Window {
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}

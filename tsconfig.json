@@ -8,14 +8,17 @@
       "ember-source/types",
       "@embroider/core/virtual",
       "unplugin-icons/types/ember",
+      "@svg-jar/plugin/client/ember",
       "vite/client",
       "@glint/ember-tsc/types",
-    ],
+      "ember-scoped-css/types",
+      "youtube"
+    ]
   },
   "contentMappers": [
     {
       "package": "ember-content-mapper",
-      "extensions": [".gts", ".gjs"],
-    },
-  ],
+      "extensions": [".gts", ".gjs"]
+    }
+  ]
 }

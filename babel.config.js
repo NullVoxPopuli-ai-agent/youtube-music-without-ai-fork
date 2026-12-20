@@ -1,4 +1,5 @@
 import { buildMacros } from "@embroider/macros/babel";
+
 import { scopedCSS } from "ember-scoped-css/babel";
 
 const isProduction = process.env.NODE_ENV === "production";

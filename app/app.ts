@@ -11,8 +11,16 @@
  */
 import Application from "@ember/application";
 import setupInspector from "@embroider/legacy-inspector-support/ember-source-4.12";
+
 import { customLayout } from "./custom-layout.ts";
+
 export default class App extends Application {
-  modules = { ...import.meta.glob("./router.*", { eager: true }), ...customLayout(import.meta.glob("./routes/**/+{route,template,controller}.{ts,gts}", { eager: true })), ...import.meta.glob("./services/**/*", { eager: true }) };
+  modules = {
+    ...import.meta.glob("./router.*", { eager: true }),
+    ...customLayout(
+      import.meta.glob("./routes/**/+{route,template,controller}.{ts,gts}", { eager: true }),
+    ),
+    ...import.meta.glob("./services/**/*", { eager: true }),
+  };
   inspector = setupInspector(this);
 }
