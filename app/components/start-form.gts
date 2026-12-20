@@ -4,12 +4,14 @@ import { service } from "@ember/service";
 
 import { Button } from "nvp.ui/button";
 
-import { youTubeIdOf } from "#utils/youtube.ts";
+import { youTubeIdOf, youTubeListOf } from "#utils/youtube.ts";
 
+import type MixesService from "#services/mixes.ts";
 import type RadioService from "#services/radio.ts";
 
 export class StartForm extends Component {
   @service declare radio: RadioService;
+  @service declare mixes: MixesService;
 
   @tracked error: string | undefined;
 
@@ -17,18 +19,26 @@ export class StartForm extends Component {
     event.preventDefault();
 
     const form = event.target as HTMLFormElement;
-    const text = new FormData(form).get("song");
-    const id = typeof text === "string" ? youTubeIdOf(text) : undefined;
+    const value = new FormData(form).get("song");
+    const text = typeof value === "string" ? value : "";
+    const list = youTubeListOf(text);
+    const id = youTubeIdOf(text);
 
-    if (!id) {
-      this.error = "Paste a link to a song on YouTube or YouTube Music.";
+    if (!list && !id) {
+      this.error = "Paste a link to a song or a playlist on YouTube or YouTube Music.";
 
       return;
     }
 
     this.error = undefined;
     form.reset();
-    this.radio.start(id);
+
+    if (list) {
+      this.radio.playList(list);
+      void this.mixes.save(list);
+    } else if (id) {
+      this.radio.start(id);
+    }
   };
 
   <template>
@@ -37,9 +47,9 @@ export class StartForm extends Component {
         <input
           id="song"
           name="song"
-          aria-label="Link to a song"
+          aria-label="Link to a song or a playlist"
           type="text"
-          placeholder="https://music.youtube.com/watch?v=…"
+          placeholder="A song or playlist link"
           autocomplete="off"
           aria-invalid={{if this.error "true"}}
           aria-describedby={{if this.error "song-error"}}

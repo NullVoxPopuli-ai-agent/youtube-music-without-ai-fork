@@ -12,6 +12,7 @@ import type AccountService from "#services/account.ts";
 import type HistoryService from "#services/history.ts";
 import type HomeService from "#services/home.ts";
 import type LibraryService from "#services/library.ts";
+import type MixesService from "#services/mixes.ts";
 import type RadioService from "#services/radio.ts";
 import type { Found } from "#utils/google.ts";
 import type { Song } from "#utils/youtube.ts";
@@ -34,6 +35,7 @@ export class Home extends Component {
   @service declare home: HomeService;
   @service declare library: LibraryService;
   @service declare radio: RadioService;
+  @service declare mixes: MixesService;
 
   /**
    * The newest plays, one card for each song.
@@ -69,6 +71,25 @@ export class Home extends Component {
   <template>
     <div class="home" data-test-home>
       <StartForm />
+
+      {{#if this.mixes.entries.length}}
+        <section class="shelf" aria-labelledby="your-mixes">
+          <h3 id="your-mixes">Your mixes</h3>
+          <ul class="mixes">
+            {{#each this.mixes.entries key="list" as |mix|}}
+              <li class="mix" data-test-mix={{mix.list}}>
+                <Button @onClick={{fn this.radio.playList mix.list}}>{{mix.title}}</Button>
+                <Button
+                  @variant="bare"
+                  @tooltip="Remove {{mix.title}}"
+                  @onClick={{fn this.mixes.remove mix.list}}
+                  aria-label="Remove {{mix.title}}"
+                >×</Button>
+              </li>
+            {{/each}}
+          </ul>
+        </section>
+      {{/if}}
 
       {{#if this.playAgain.length}}
         <section class="shelf" aria-labelledby="play-again">
@@ -150,6 +171,20 @@ export class Home extends Component {
         inline-size: 100%;
         overflow-x: auto;
         padding-block-end: var(--gap-1);
+      }
+
+      .mixes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--gap-2);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .mix {
+        display: inline-flex;
+        align-items: center;
       }
 
       .note {

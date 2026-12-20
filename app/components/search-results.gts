@@ -46,7 +46,16 @@ export class SearchResults extends Component {
 
     if (!results) return [];
 
-    return kind === "track" ? results.songs : kind === "album" ? results.albums : results.artists;
+    if (kind === "album") return results.albums;
+    if (kind === "artist") return results.artists;
+
+    return this.search.includeVideos
+      ? results.songs
+      : results.songs.filter((song) => /\s-\sTopic$/i.test(song.channel));
+  };
+
+  toggleVideos = (event: Event) => {
+    this.search.setIncludeVideos((event.target as HTMLInputElement).checked);
   };
 
   submit = (event: SubmitEvent) => {
@@ -79,6 +88,15 @@ export class SearchResults extends Component {
               {{labelOf kind}}
             </label>
           {{/each}}
+          <label>
+            <input
+              type="checkbox"
+              checked={{this.search.includeVideos}}
+              {{on "change" this.toggleVideos}}
+              data-test-include-videos
+            />
+            Include videos
+          </label>
         </fieldset>
         <div class="row">
           <input
@@ -131,7 +149,12 @@ export class SearchResults extends Component {
                   {{/each}}
                 </ul>
               {{else}}
-                <p class="note">No {{labelOf kind}} found.</p>
+                {{#if (and (eq kind "track") (not this.search.includeVideos))}}
+                  <p class="note">No song versions found. Check "Include videos" to see music
+                    videos.</p>
+                {{else}}
+                  <p class="note">No {{labelOf kind}} found.</p>
+                {{/if}}
               {{/if}}
             {{/let}}
           </section>

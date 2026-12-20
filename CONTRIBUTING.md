@@ -81,6 +81,8 @@ The app keeps its own queue, and gives the visible player one song at a time (`l
 - A radio from a song plays that song first, then YouTube's mix for it (`RDAMVM<id>`). YouTube's mix of a song does not start with that song.
 - Before a song loads, the radio looks up its title and channel with oEmbed, and skips it if the artist is blocked. A row of blocked songs goes by without any of them loading.
 - Lookups run a few at a time, the next songs first.
+- "Songs only": a song on an artist's " - Topic" channel is a song version, and anything else is a video. The radio passes over videos while song versions are left in the queue, and plays the first video only when none are left. A radio from a video starts from its song version, because YouTube's mix of a song version is mostly song versions (29 of 50 in a test), and the mix of a video almost only videos (1 of 50). Finding the song version of a new video costs one search (100 units), and needs a sign-in.
+- A playlist link (`/playlist?list=…`), such as the share link of a personal Discover Mix, plays through the hidden player, and stays under "Your mixes" on Home. The Data API cannot read personal mixes.
 - Everything starts from a click or a player event. No template, getter or modifier starts a fetch or a timer. The time display follows a timer that the "playing" event starts.
 
 ## How it decides

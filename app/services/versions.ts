@@ -84,35 +84,58 @@ export default class VersionsService extends Service {
 
     if (!id || !song || this.versionOf(song) === version) return;
 
-    let other = this.#pairs.get(id);
+    await this.account.ensureSignedIn();
+
+    const other = await this.#other(song, version);
 
     if (!other) {
-      await this.account.ensureSignedIn();
-
-      const found = await this.account.searchMusic(
-        `${artistOf(song)} ${cleanTitle(titleOf(song))}`,
+      throw new Error(
+        version === "song"
+          ? "YouTube has no song version of this video."
+          : "YouTube has no music video of this song.",
       );
-      const match = this.#pick(found, song, version);
-
-      if (!match) {
-        throw new Error(
-          version === "song"
-            ? "YouTube has no song version of this video."
-            : "YouTube has no music video of this song.",
-        );
-      }
-
-      this.radio.know([songFromFound(match)]);
-      other = match.id;
-      this.#pairs.set(id, other);
-      this.#pairs.set(other, id);
-      writeStored(STORAGE_KEY, Array.from(this.#pairs));
     }
 
     /**
      * The player may have moved on during the search.
      */
     if (this.radio.current === id) this.radio.replaceCurrent(other);
+  }
+
+  /**
+   * The song version of a video, for "Songs only": from an earlier pair, or from one search
+   * when the account is signed in. Without either, there is none.
+   */
+  async songVersionOf(song: Song): Promise<string | undefined> {
+    if (this.versionOf(song) === "song") return song.id;
+
+    const known = this.#pairs.get(song.id);
+
+    if (known) return known;
+    if (!this.account.signedIn) return undefined;
+
+    return this.#other(song, "song");
+  }
+
+  /**
+   * The id of the other version, from an earlier pair or from a search (100 quota units).
+   */
+  async #other(song: Song, version: Version): Promise<string | undefined> {
+    const known = this.#pairs.get(song.id);
+
+    if (known) return known;
+
+    const found = await this.account.searchMusic(`${artistOf(song)} ${cleanTitle(titleOf(song))}`);
+    const match = this.#pick(found, song, version);
+
+    if (!match) return undefined;
+
+    this.radio.know([songFromFound(match)]);
+    this.#pairs.set(song.id, match.id);
+    this.#pairs.set(match.id, song.id);
+    writeStored(STORAGE_KEY, Array.from(this.#pairs));
+
+    return match.id;
   }
 
   #pick(found: Found[], song: Song, version: Version): Found | undefined {

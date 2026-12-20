@@ -38,6 +38,31 @@ export function youTubeIdOf(text: string): string | undefined {
 }
 
 /**
+ * The list id of a playlist link, such as the share link of a Discover Mix:
+ * `https://music.youtube.com/playlist?list=RDTMAK5uy_…`.
+ * A song link with a list plays the song, so only playlist links count.
+ */
+export function youTubeListOf(text: string): string | undefined {
+  let url: URL;
+
+  try {
+    const input = text.trim();
+
+    url = new URL(input.includes("://") ? input : `https://${input}`);
+  } catch {
+    return undefined;
+  }
+
+  const host = url.hostname.replace(/^(www|m|music)\./, "");
+
+  if (host !== "youtube.com" || url.pathname !== "/playlist") return undefined;
+
+  const list = url.searchParams.get("list");
+
+  return list && /^[\w-]{10,}$/.test(list) ? list : undefined;
+}
+
+/**
  * The radio of a song: the mix that YouTube Music plays after it.
  */
 export function mixOf(id: string): string {

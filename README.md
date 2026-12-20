@@ -21,7 +21,7 @@ Start music in one of these ways:
 
 - Type in the search box at the top, then click "Play" on a song.
 - On Home, click a song under "Play again", "From your liked songs" or "Top music videos".
-- Paste a song link from [YouTube Music](https://music.youtube.com) into the box on Home, then click "Start".
+- Paste a song link or a playlist link from [YouTube Music](https://music.youtube.com) into the box on Home, then click "Start". A playlist link stays on Home under "Your mixes".
 
 The radio plays that song, then songs like it.
 
@@ -42,9 +42,22 @@ The buttons at the top show and hide boxes:
 - The bar chart: how many songs the radio skipped, and the artists that it skipped most.
 - The sliders: Settings, how sure Zoundhub must be before the radio skips an artist.
 
-"Autoplay" at the top: when it is on and the songs run out, the radio keeps playing similar songs. When it is off, the music stops there.
+Two checkboxes at the top:
 
-Search finds music only: songs, artists and albums. Check or uncheck Songs, Artists and Albums in the Search box to choose what to look for.
+- "Autoplay": when it is on and the songs run out, the radio keeps playing similar songs. When it is off, the music stops there.
+- "Songs only" (on at first): the radio plays song versions, and passes over music videos. When you start from a music video, the radio starts from its song version. A "Video" label marks music videos in the lists.
+
+## Your Discover Mix
+
+YouTube Music makes a personal "Discover Mix" for you. The app cannot find it by itself, but it can play it from its link:
+
+1. In YouTube Music, open your Discover Mix.
+2. Click "Share", then "Copy link".
+3. Paste the link into the box on Home, and click "Start".
+
+After that, the mix is on Home under "Your mixes".
+
+Search finds music only: songs, artists and albums. Check or uncheck Songs, Artists and Albums in the Search box to choose what to look for. Songs are song versions only, unless you check "Include videos".
 
 On a computer, you can drag a box by its title to move it. You can drag the line between two boxes to make one bigger.
 

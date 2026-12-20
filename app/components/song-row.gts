@@ -65,8 +65,17 @@ export class SongRow extends Component<Signature> {
     return this.blocked || this.disliked;
   }
 
+  /**
+   * A music video, which "Songs only" passes over while song versions are left.
+   */
+  get video() {
+    const { song } = this;
+
+    return this.radio.songsOnly && song ? !/\s-\sTopic$/i.test(song.author) : false;
+  }
+
   get hasBadges() {
-    return this.skipped || this.artist || this.flagged || this.unplayable;
+    return this.skipped || this.artist || this.flagged || this.unplayable || this.video;
   }
 
   get unplayable() {
@@ -78,6 +87,7 @@ export class SongRow extends Component<Signature> {
       class="row"
       data-test-song={{@id}}
       data-blocked={{if this.skipped "blocked"}}
+      data-video={{if this.video "video"}}
       data-flagged={{if this.flagged "flagged"}}
       ...attributes
     >
@@ -114,6 +124,9 @@ export class SongRow extends Component<Signature> {
           {{#if this.unplayable}}
             <Badge>Cannot play here</Badge>
           {{/if}}
+          {{#if this.video}}
+            <Badge data-test-video>Video</Badge>
+          {{/if}}
         </span>
       {{/if}}
 
@@ -129,7 +142,8 @@ export class SongRow extends Component<Signature> {
         padding: var(--padding-1) var(--padding-3);
       }
 
-      .row[data-blocked] {
+      .row[data-blocked],
+      .row[data-video] {
         opacity: 0.7;
       }
 

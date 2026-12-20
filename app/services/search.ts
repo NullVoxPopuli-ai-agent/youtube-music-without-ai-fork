@@ -10,6 +10,7 @@ import type RadioService from "#services/radio.ts";
 import type TilesService from "#services/tiles.ts";
 
 const KINDS_KEY = "radio-filter/search-kinds";
+const VIDEOS_KEY = "radio-filter/search-videos";
 
 export const SEARCH_KINDS: readonly SearchKind[] = ["track", "artist", "album"];
 
@@ -29,6 +30,17 @@ export default class SearchService extends Service {
    * What the next search looks for.
    */
   kinds = trackedSet<SearchKind>(readStored<SearchKind[]>(KINDS_KEY) ?? SEARCH_KINDS);
+
+  /**
+   * Music videos among the songs. Off, songs are song versions only.
+   * It filters the results that are already here, so it costs no search.
+   */
+  @tracked includeVideos = readStored<boolean>(VIDEOS_KEY) ?? false;
+
+  setIncludeVideos = (on: boolean) => {
+    this.includeVideos = on;
+    writeStored(VIDEOS_KEY, on);
+  };
 
   /**
    * What the shown results looked for.

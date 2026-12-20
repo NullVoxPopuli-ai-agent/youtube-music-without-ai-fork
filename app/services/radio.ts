@@ -13,10 +13,19 @@ import type HistoryService from "#services/history.ts";
 import type RatingsService from "#services/ratings.ts";
 import type SkipsService from "#services/skips.ts";
 import type UrlStateService from "#services/url-state.ts";
+import type VersionsService from "#services/versions.ts";
 import type { ZoundhubArtist } from "#utils/zoundhub.ts";
 
 const RESTART_AFTER_SECONDS = 3;
 const AUTOPLAY_KEY = "radio-filter/autoplay";
+const SONGS_ONLY_KEY = "radio-filter/songs-only";
+
+/**
+ * "Name - Topic" channels hold YouTube's audio-only song versions.
+ */
+function isSongVersion(song: Song): boolean {
+  return /\s-\sTopic$/i.test(song.author);
+}
 
 /**
  * How often the shown time follows the player while it plays.
@@ -47,6 +56,7 @@ export default class RadioService extends Service {
   @service declare history: HistoryService;
   @service declare skips: SkipsService;
   @service declare ratings: RatingsService;
+  @service declare versions: VersionsService;
   @service("url-state") declare urlState: UrlStateService;
 
   reader = new ListReader();
@@ -70,6 +80,11 @@ export default class RadioService extends Service {
    * At the end of the queue, a new mix starts. Off, the music stops there.
    */
   @tracked autoplay = readStored<boolean>(AUTOPLAY_KEY) ?? true;
+
+  /**
+   * Song versions over music videos: the radio passes over videos while songs are left.
+   */
+  @tracked songsOnly = readStored<boolean>(SONGS_ONLY_KEY) ?? true;
 
   /**
    * A list that the hidden player reads, for the "Loading…" of Up next.
@@ -166,8 +181,17 @@ export default class RadioService extends Service {
    */
   start = (id: string) => {
     this.urlState.update({ [PARAMS.seed]: id, [PARAMS.list]: null });
-    this.#startRadio(id);
+    void waitForPromise(this.#startPreferringSong(id, ++this.#step));
   };
+
+  /**
+   * Whether this video is a music video that "Songs only" passes over.
+   */
+  isVideo(id: string): boolean {
+    const song = this.songs.get(id);
+
+    return song ? !isSongVersion(song) : false;
+  }
 
   /**
    * Plays a playlist or an album from the start.
@@ -175,6 +199,11 @@ export default class RadioService extends Service {
   playList = (list: string) => {
     this.urlState.update({ [PARAMS.list]: list, [PARAMS.seed]: null });
     this.#startList(list);
+  };
+
+  setSongsOnly = (on: boolean) => {
+    this.songsOnly = on;
+    writeStored(SONGS_ONLY_KEY, on);
   };
 
   setAutoplay = (on: boolean) => {
@@ -260,7 +289,7 @@ export default class RadioService extends Service {
     const { list, seed } = this;
 
     if (list) this.#startList(list);
-    else if (seed) this.#startRadio(seed);
+    else if (seed) void waitForPromise(this.#startPreferringSong(seed, ++this.#step));
   }
 
   detach() {
@@ -308,6 +337,30 @@ export default class RadioService extends Service {
   willDestroy() {
     super.willDestroy();
     this.#stopClock();
+  }
+
+  /**
+   * With "Songs only", a radio from a music video starts from its song version, because
+   * YouTube's mix of a song version is mostly song versions, and the mix of a video mostly videos.
+   */
+  async #startPreferringSong(id: string, step: number) {
+    let seed = id;
+
+    if (this.songsOnly) {
+      const song = await this.#lookupSong(id);
+      const other = song
+        ? await this.versions.songVersionOf(song).catch(() => undefined)
+        : undefined;
+
+      if (step !== this.#step) return;
+
+      if (other && other !== id) {
+        seed = other;
+        this.urlState.update({ [PARAMS.seed]: seed });
+      }
+    }
+
+    this.#startRadio(seed);
   }
 
   #startRadio(seed: string) {
@@ -360,6 +413,11 @@ export default class RadioService extends Service {
   async #advanceFrom(index: number, step: number) {
     await this.blocklist.list.catch(() => undefined);
 
+    /**
+     * The first music video, for when "Songs only" finds no song version after it.
+     */
+    let video: number | undefined;
+
     for (let at = index; at < this.queue.length; at++) {
       const id = this.queue[at];
 
@@ -379,7 +437,21 @@ export default class RadioService extends Service {
         continue;
       }
 
+      if (this.songsOnly && song && !isSongVersion(song)) {
+        video ??= at;
+        continue;
+      }
+
       this.#play(at);
+
+      return;
+    }
+
+    /**
+     * Only music videos are left: better a video than silence.
+     */
+    if (video !== undefined) {
+      this.#play(video);
 
       return;
     }
