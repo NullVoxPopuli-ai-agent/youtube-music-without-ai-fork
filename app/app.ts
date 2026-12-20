@@ -12,7 +12,11 @@
 import Application from "@ember/application";
 import setupInspector from "@embroider/legacy-inspector-support/ember-source-4.12";
 
+import { upgradeStoredTitles } from "#utils/upgrade-storage.ts";
+
 import { customLayout } from "./custom-layout.ts";
+
+upgradeStoredTitles();
 
 export default class App extends Application {
   modules = {

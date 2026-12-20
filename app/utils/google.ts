@@ -337,7 +337,31 @@ export async function searchItems(token: string, query: Record<string, string>):
     "the search results",
   );
 
-  return (body.items ?? []).flatMap((item) => foundOf(item) ?? []);
+  return (body.items ?? []).flatMap((item) => foundOf(searchSnippet(item)) ?? []);
+}
+
+/**
+ * Only search.list escapes HTML in its titles ("Sun &amp; Moon"). The other calls give plain text.
+ */
+function searchSnippet(item: ApiItem): ApiItem {
+  return {
+    ...item,
+    snippet: {
+      ...item.snippet,
+      title: textOf(item.snippet.title),
+      channelTitle: textOf(item.snippet.channelTitle),
+    },
+  };
+}
+
+/**
+ * The text of escaped HTML. DOMParser makes an inert document: no script runs, and nothing loads.
+ * The text is rendered as text, so it needs no sanitizer.
+ */
+export function textOf(html: string): string {
+  if (!html.includes("&")) return html;
+
+  return new DOMParser().parseFromString(html, "text/html").documentElement.textContent ?? html;
 }
 
 /**
