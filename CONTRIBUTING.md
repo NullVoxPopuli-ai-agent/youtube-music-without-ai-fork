@@ -37,7 +37,7 @@ The thumbs up and thumbs down buttons need an OAuth client of your own. The radi
 2. In "APIs & Services", enable "YouTube Data API v3".
 3. In "OAuth consent screen", choose "External", and add your Google account as a test user.
 4. In "Credentials", make an "OAuth client ID" of type "Web application".
-5. Add `http://localhost:4200` (or the port that you use) and `https://music.nullvoxpopuli-account.workers.dev` to "Authorized JavaScript origins".
+5. Add `http://localhost:4200` (or the port that you use) and `https://youtube-music-without-ai.pages.dev` to "Authorized JavaScript origins".
 6. Put the client ID in `.env.local`:
 
    ```sh
@@ -59,19 +59,19 @@ Search and the library also use the YouTube Data API, with the same sign-in:
 
 ## Deploy
 
-CI (`.github/workflows/ci.yml`) runs lint, the tests and the build on each pull request and each push to `main`. On a push to `main`, after all three pass, it deploys to the Cloudflare Worker `music`: https://music.nullvoxpopuli-account.workers.dev
+CI (`.github/workflows/ci.yml`) runs lint, the tests and the build on each pull request and each push to `main`. On a push to `main`, after all three pass, it deploys to the Cloudflare Pages project `youtube-music-without-ai`: https://youtube-music-without-ai.pages.dev
 
-The Worker (`worker/index.ts`, `wrangler.jsonc`) serves `dist`, sends `index.html` for a URL with no file, and passes the Zoundhub list through at `/zoundhub/data/artists-all.json`. So the Zoundhub update check works in production too.
+Pages serves `dist`, and sends `index.html` for a URL with no file. One Pages Function, [`functions/zoundhub/data/artists-all.json.ts`](functions/zoundhub/data/artists-all.json.ts), passes the Zoundhub list through, so the Zoundhub update check works in production too. Only that path runs code: static files cost nothing.
 
 Set these once, in the GitHub settings of the repository, under "Secrets and variables", then "Actions":
 
-| Name                    | Kind     | Value                                                                  |
-| ----------------------- | -------- | ---------------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`  | Secret   | A Cloudflare API token from the "Edit Cloudflare Workers" template     |
-| `CLOUDFLARE_ACCOUNT_ID` | Secret   | The id in the dashboard URL: `dash.cloudflare.com/<account id>/…`      |
-| `VITE_GOOGLE_CLIENT_ID` | Variable | The OAuth client ID. It is not a secret: it is in the built JavaScript |
+| Name                    | Kind     | Value                                                                        |
+| ----------------------- | -------- | ---------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | Secret   | A Cloudflare API token with the permission Account → Cloudflare Pages → Edit |
+| `CLOUDFLARE_ACCOUNT_ID` | Secret   | The id in the dashboard URL: `dash.cloudflare.com/<account id>/…`            |
+| `VITE_GOOGLE_CLIENT_ID` | Variable | The OAuth client ID. It is not a secret: it is in the built JavaScript       |
 
-To try the Worker on your computer: `pnpm build && pnpm wrangler dev`, then open `http://localhost:8787`. The YouTube player does not play on `127.0.0.1`.
+To try the Pages build on your computer: `pnpm build && pnpm wrangler pages dev dist`, then open `http://localhost:8788`. The YouTube player does not play on `127.0.0.1`.
 
 ## How it decides
 

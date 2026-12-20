@@ -42,8 +42,8 @@ jobs:
         with:
           node-version: 24
       - run: pnpm build
-      # Checks the Worker and its config, with no upload.
-      - run: pnpm wrangler deploy --dry-run
+      # Checks that the Pages Functions in functions/ compile, with no upload.
+      - run: pnpm wrangler pages functions build --outdir="$RUNNER_TEMP/functions"
 
   # Runs only on a push to main, and only when every check above passed.
   # Pull requests do not get the secrets, so this would fail there anyway.
@@ -58,7 +58,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: production
-      url: https://music.nullvoxpopuli-account.workers.dev
+      url: https://youtube-music-without-ai.pages.dev
     permissions:
       contents: read
       deployments: write
@@ -84,8 +84,22 @@ jobs:
         env:
           # Not a secret: it ends up in the built JavaScript. A repository variable, not a secret.
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
-      - run: pnpm wrangler deploy --message="$HEAD_SHA"
+      # The first deploy makes the project. After that, this says that it exists, and the deploy goes on.
+      - name: Make the Pages project
+        run: pnpm wrangler pages project create "$PROJECT_NAME" --production-branch=main || echo "The project exists."
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROJECT_NAME: youtube-music-without-ai
+      # From the repository root, so that wrangler finds functions/.
+      - run: |
+          pnpm wrangler pages deploy ./dist \
+            --project-name="$PROJECT_NAME" \
+            --branch="$BRANCH" \
+            --commit-hash="$HEAD_SHA"
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROJECT_NAME: youtube-music-without-ai
+          BRANCH: ${{ github.ref_name }}
           HEAD_SHA: ${{ github.sha }}
