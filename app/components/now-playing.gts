@@ -286,10 +286,34 @@ export class NowPlaying extends Component {
 
     <style scoped>
       .now {
+        /**
+         * The room under the video: the Song and Video switch, the title, the artist, the time
+         * bar and the buttons.
+         */
+        --below-screen: 17rem;
+
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         gap: var(--gap-3);
         align-content: start;
+      }
+
+      /**
+       * In a tile, the video fits the tile, in width and in height, with room for what is under it.
+       * The player is outside the tile, over this box, so a box that is too large covers other tiles.
+       */
+      @media (width >= 60rem) {
+        .now {
+          block-size: 100%;
+          container-type: size;
+        }
+
+        .now > .screen {
+          inline-size: min(
+            100cqi,
+            calc(max(4rem, 100cqb - var(--below-screen)) * var(--screen-aspect))
+          );
+        }
       }
 
       /**
