@@ -2,7 +2,7 @@
 
 A music radio that skips songs made by AI.
 
-Open it: https://youtube-music-without-ai.pages.dev
+Open it: https://music.nullvoxpopuli.com
 
 | Light                                                                    | Dark                                                                   |
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |

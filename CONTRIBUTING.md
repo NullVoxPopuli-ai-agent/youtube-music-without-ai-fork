@@ -37,7 +37,7 @@ The thumbs up and thumbs down buttons need an OAuth client of your own. The radi
 2. In "APIs & Services", enable "YouTube Data API v3".
 3. In "OAuth consent screen", choose "External", and add your Google account as a test user.
 4. In "Credentials", make an "OAuth client ID" of type "Web application".
-5. Add `http://localhost:4200` (or the port that you use) and `https://youtube-music-without-ai.pages.dev` to "Authorized JavaScript origins".
+5. Add `http://localhost:4200` (or the port that you use) and `https://music.nullvoxpopuli.com` to "Authorized JavaScript origins". Add `https://youtube-music-without-ai.pages.dev` too, to sign in on that address.
 6. Put the client ID in `.env.local`:
 
    ```sh
@@ -59,7 +59,7 @@ Search and the library also use the YouTube Data API, with the same sign-in:
 
 ## Deploy
 
-CI (`.github/workflows/ci.yml`) runs lint, the tests and the build on each pull request and each push to `main`. On a push to `main`, after all three pass, it deploys to the Cloudflare Pages project `youtube-music-without-ai`: https://youtube-music-without-ai.pages.dev
+CI (`.github/workflows/ci.yml`) runs lint, the tests and the build on each pull request and each push to `main`. On a push to `main`, after all three pass, it deploys to the Cloudflare Pages project `youtube-music-without-ai`: https://music.nullvoxpopuli.com (also at https://youtube-music-without-ai.pages.dev)
 
 Pages serves `dist`, and sends `index.html` for a URL with no file. One Pages Function, [`functions/zoundhub/data/artists-all.json.ts`](functions/zoundhub/data/artists-all.json.ts), passes the Zoundhub list through, so the Zoundhub update check works in production too. Only that path runs code: static files cost nothing.
 

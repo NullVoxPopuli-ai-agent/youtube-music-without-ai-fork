@@ -58,7 +58,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: production
-      url: https://youtube-music-without-ai.pages.dev
+      url: https://music.nullvoxpopuli.com
     permissions:
       contents: read
       deployments: write
