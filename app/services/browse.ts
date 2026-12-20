@@ -1,4 +1,5 @@
 import { tracked } from "@glimmer/tracking";
+import { trackedArray } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 
 import { albumOfDescription, type Found, songFromFound, uploadsOf } from "#utils/google.ts";
@@ -7,7 +8,6 @@ import { readStored, writeStored } from "#utils/storage.ts";
 
 import type AccountService from "#services/account.ts";
 import type RadioService from "#services/radio.ts";
-import type TilesService from "#services/tiles.ts";
 import type VersionsService from "#services/versions.ts";
 
 export interface ArtistRef {
@@ -43,30 +43,120 @@ function sameTitle(a: string, b: string): boolean {
   return a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 }
 
-/**
- * The Artist and Album tiles: what they show, and how a song leads to its artist and its album.
- * Every load starts from a click.
- */
 const TOPICS_KEY = "radio-filter/topic-channels";
+const PAGES_KEY = "radio-filter/browse-pages";
+
+type StoredPage = { kind: "artist"; ref: ArtistRef } | { kind: "album"; ref: AlbumRef };
+
+/**
+ * An Artist tile. Its songs load from a click: Open, or Load after a reload.
+ */
+export class ArtistPage {
+  readonly kind = "artist";
+  readonly key: string;
+  #browse: BrowseService;
+
+  @tracked ref: ArtistRef;
+  @tracked albums: Promise<Found[]> | undefined;
+  @tracked songs: Promise<string[]> | undefined;
+  @tracked videos: Promise<string[]> | undefined;
+
+  constructor(browse: BrowseService, ref: ArtistRef) {
+    this.#browse = browse;
+    this.ref = ref;
+    this.key = ArtistPage.keyOf(ref);
+  }
+
+  static keyOf(ref: ArtistRef) {
+    return `artist:${ref.name.toLocaleLowerCase()}`;
+  }
+
+  get title() {
+    return this.ref.name;
+  }
+
+  get loaded() {
+    return this.songs !== undefined;
+  }
+
+  load = () => {
+    const browse = this.#browse;
+    const ref = this.ref;
+    const topic = browse.topicOf(ref).then((topicId) => {
+      if (!this.ref.topicId) this.ref = { ...this.ref, topicId };
+
+      return topicId;
+    });
+
+    this.albums = topic.then((id) => browse.albumsOf(id));
+    this.songs = topic.then((id) => browse.songsOfArtist(ref, id));
+    this.videos =
+      ref.channelId && ref.channelId !== ref.topicId
+        ? browse.read(uploadsOf(ref.channelId))
+        : undefined;
+  };
+}
+
+/**
+ * An Album tile. The hidden player reads its songs for free, still from a click.
+ */
+export class AlbumPage {
+  readonly kind = "album";
+  readonly key: string;
+  readonly ref: AlbumRef;
+  #browse: BrowseService;
+
+  @tracked songs: Promise<string[]> | undefined;
+
+  constructor(browse: BrowseService, ref: AlbumRef) {
+    this.#browse = browse;
+    this.ref = ref;
+    this.key = AlbumPage.keyOf(ref);
+  }
+
+  static keyOf(ref: AlbumRef) {
+    return `album:${ref.list}`;
+  }
+
+  get title() {
+    return this.ref.title;
+  }
+
+  get loaded() {
+    return this.songs !== undefined;
+  }
+
+  load = () => {
+    this.songs = this.#browse.read(this.ref.list);
+  };
+}
+
+export type BrowsePage = ArtistPage | AlbumPage;
+
+/**
+ * The Artist and Album tiles, one per artist and per album, and how a song leads to its artist
+ * and its album. Every load starts from a click.
+ */
 
 export default class BrowseService extends Service {
   @service declare account: AccountService;
   @service declare radio: RadioService;
-  @service declare tiles: TilesService;
   @service declare versions: VersionsService;
 
-  @tracked artist: ArtistRef | undefined;
-  @tracked artistAlbums: Promise<Found[]> | undefined;
-  @tracked artistSongs: Promise<string[]> | undefined;
-  @tracked artistVideos: Promise<string[]> | undefined;
-
-  @tracked album: AlbumRef | undefined;
+  /**
+   * The open Artist and Album tiles, in the order that they opened. A reload keeps them,
+   * without their songs.
+   */
+  pages = trackedArray<BrowsePage>(
+    (readStored<StoredPage[]>(PAGES_KEY) ?? []).map((page) =>
+      page.kind === "artist" ? new ArtistPage(this, page.ref) : new AlbumPage(this, page.ref),
+    ),
+  );
 
   /**
    * The " - Topic" channels found by name, so each artist costs the channel search once.
    */
   #topics = new Map<string, string>(readStored<[string, string][]>(TOPICS_KEY) ?? []);
-  @tracked albumSongs: Promise<string[]> | undefined;
 
   /**
    * The last "Go to" from a menu, for its error.
@@ -74,24 +164,49 @@ export default class BrowseService extends Service {
   @tracked finding: Promise<unknown> | undefined;
 
   openArtist = (artist: ArtistRef) => {
-    this.artist = artist;
-    this.tiles.show("artist");
-
-    const topic = this.topicOf(artist);
-
-    this.artistAlbums = topic.then((id) => this.#albumsOf(id));
-    this.artistSongs = topic.then((id) => this.#songsOfArtist(artist, id));
-    this.artistVideos =
-      artist.channelId && artist.channelId !== artist.topicId
-        ? this.#read(uploadsOf(artist.channelId))
-        : undefined;
+    this.#open(this.#find(ArtistPage.keyOf(artist)) ?? new ArtistPage(this, artist));
   };
 
   openAlbum = (album: AlbumRef) => {
-    this.album = album;
-    this.tiles.show("album");
-    this.albumSongs = this.#read(album.list);
+    this.#open(this.#find(AlbumPage.keyOf(album)) ?? new AlbumPage(this, album));
   };
+
+  close = (page: BrowsePage) => {
+    const at = this.pages.indexOf(page);
+
+    if (at >= 0) this.pages.splice(at, 1);
+    this.#save();
+  };
+
+  #find(key: string) {
+    return this.pages.find((page) => page.key === key);
+  }
+
+  /**
+   * A new tile splits the tile with the focus. An artist or an album that is open already
+   * loads again in its own tile, which comes into view.
+   */
+  #open(page: BrowsePage) {
+    if (this.pages.includes(page)) {
+      requestAnimationFrame(() =>
+        document
+          .querySelector(`[data-pane="${CSS.escape(page.key)}"]`)
+          ?.scrollIntoView({ block: "nearest" }),
+      );
+    } else {
+      this.pages.push(page);
+      this.#save();
+    }
+
+    page.load();
+  }
+
+  #save() {
+    writeStored(
+      PAGES_KEY,
+      this.pages.map((page) => ({ kind: page.kind, ref: page.ref })),
+    );
+  }
 
   /**
    * Call it from a click: it can open Google's sign-in window.
@@ -206,15 +321,13 @@ export default class BrowseService extends Service {
     this.#topics.set(key, found);
     writeStored(TOPICS_KEY, Array.from(this.#topics));
 
-    if (this.artist === artist) this.artist = { ...artist, topicId: found };
-
     return found;
   }
 
   /**
    * The albums and singles of the " - Topic" channel (1 unit).
    */
-  async #albumsOf(topicId: string): Promise<Found[]> {
+  async albumsOf(topicId: string): Promise<Found[]> {
     await this.account.ensureSignedIn();
 
     const owned = await this.account.channelPlaylists(topicId);
@@ -226,7 +339,7 @@ export default class BrowseService extends Service {
    * The songs of the " - Topic" channel, most viewed first (100 units).
    * If YouTube lists none, the songs of the first albums fill in, which the hidden player reads.
    */
-  async #songsOfArtist(artist: ArtistRef, topicId: string): Promise<string[]> {
+  async songsOfArtist(artist: ArtistRef, topicId: string): Promise<string[]> {
     await this.account.ensureSignedIn();
 
     const songs = await this.account.channelSongs(topicId);
@@ -237,7 +350,7 @@ export default class BrowseService extends Service {
       return songs.map((song) => song.id);
     }
 
-    const albums = await this.#albumsOf(topicId);
+    const albums = await this.albumsOf(topicId);
 
     if (!albums.length) {
       throw new Error(`YouTube listed no songs and no albums for ${artist.name}.`);
@@ -258,7 +371,7 @@ export default class BrowseService extends Service {
     return ids;
   }
 
-  async #read(list: string): Promise<string[]> {
+  async read(list: string): Promise<string[]> {
     const ids = await this.radio.reader.read(list);
 
     this.radio.describe(ids);

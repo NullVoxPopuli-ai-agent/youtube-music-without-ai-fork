@@ -9,13 +9,12 @@ import { readStored, writeStored } from "#utils/storage.ts";
 const STORAGE_KEY = "radio-filter/shown-tiles-2";
 
 /**
- * The tiles that the header shows and hides. Now playing always shows.
+ * The tiles that the header shows and hides. Now playing always shows. Each artist and album has
+ * its own tile, which the browse service keeps.
  * The order is the order of the header buttons, and of the tiles on a phone.
  */
 export const OPTIONAL_TILES = [
   "search",
-  "artist",
-  "album",
   "home",
   "up-next",
   "playlists",

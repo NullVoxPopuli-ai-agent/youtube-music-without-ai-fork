@@ -12,6 +12,7 @@ import { uploadsOf } from "#utils/google.ts";
 
 import type { TOC } from "@ember/component/template-only";
 import type BrowseService from "#services/browse.ts";
+import type { AlbumPage, ArtistPage } from "#services/browse.ts";
 import type RadioService from "#services/radio.ts";
 import type { Found } from "#utils/google.ts";
 
@@ -62,33 +63,46 @@ const SongList: TOC<{ Args: { ids: readonly string[]; radio: RadioService } }> =
 </template>;
 
 /**
+ * A tile that came back after a reload shows its name only, so that no load starts without a click.
+ */
+const LoadButton: TOC<{ Args: { page: ArtistPage | AlbumPage } }> = <template>
+  <Button class="load" @onClick={{@page.load}} data-test-load-page>Load songs</Button>
+
+  <style scoped>
+    .load {
+      justify-self: start;
+    }
+  </style>
+</template>;
+
+/**
  * The Artist tile: albums and singles, songs from them, and music videos.
  */
-export class ArtistView extends Component {
+export class ArtistView extends Component<{ Args: { page: ArtistPage } }> {
   @service declare browse: BrowseService;
   @service declare radio: RadioService;
 
   get albums() {
-    const { artistAlbums } = this.browse;
+    const { albums } = this.args.page;
 
-    return artistAlbums ? getPromiseState(artistAlbums) : undefined;
+    return albums ? getPromiseState(albums) : undefined;
   }
 
   get songs() {
-    const { artistSongs } = this.browse;
+    const { songs } = this.args.page;
 
-    return artistSongs ? getPromiseState(artistSongs) : undefined;
+    return songs ? getPromiseState(songs) : undefined;
   }
 
   get videos() {
-    const { artistVideos } = this.browse;
+    const { videos } = this.args.page;
 
-    return artistVideos ? getPromiseState(artistVideos) : undefined;
+    return videos ? getPromiseState(videos) : undefined;
   }
 
   get musicUrl() {
-    const artist = this.browse.artist;
-    const channel = artist?.topicId ?? artist?.channelId;
+    const artist = this.args.page.ref;
+    const channel = artist.topicId ?? artist.channelId;
 
     return channel ? `https://music.youtube.com/channel/${channel}` : undefined;
   }
@@ -96,10 +110,10 @@ export class ArtistView extends Component {
   playAlbum = (album: Found) => this.radio.playList(album.id);
 
   openAlbum = (album: Found) =>
-    this.browse.openAlbum({ list: album.id, title: album.title, artist: this.browse.artist });
+    this.browse.openAlbum({ list: album.id, title: album.title, artist: this.args.page.ref });
 
   playVideos = () => {
-    const channel = this.browse.artist?.channelId;
+    const channel = this.args.page.ref.channelId;
 
     if (channel) this.radio.playList(uploadsOf(channel));
   };
@@ -107,60 +121,64 @@ export class ArtistView extends Component {
   <template>
     <div class="view" data-test-artist>
       <div class="head">
-        <h3>{{this.browse.artist.name}}</h3>
+        <h3>{{@page.ref.name}}</h3>
         {{#if this.musicUrl}}
           <a href={{this.musicUrl}} target="_blank" rel="noopener noreferrer">Open in YouTube Music</a>
         {{/if}}
       </div>
 
-      <section>
-        <h4>Albums and singles</h4>
-        {{#if this.albums.isLoading}}
-          <p class="note">Loading…</p>
-        {{else if this.albums.error}}
-          <p class="error" role="alert">{{messageOf this.albums.error}}</p>
-        {{else}}
-          <ul class="rows">
-            {{#each this.albums.resolved key="id" as |album|}}
-              <li>
-                <FoundRow
-                  @found={{album}}
-                  @onPlay={{fn this.playAlbum album}}
-                  @onOpen={{fn this.openAlbum album}}
-                />
-              </li>
-            {{else}}
-              <li class="note">YouTube lists no albums for this artist.</li>
-            {{/each}}
-          </ul>
-        {{/if}}
-      </section>
-
-      <section>
-        <h4>Songs</h4>
-        {{#if this.songs.isLoading}}
-          <p class="note">Loading…</p>
-        {{else if this.songs.error}}
-          <p class="error" role="alert" data-test-artist-songs-error>{{messageOf
-              this.songs.error
-            }}</p>
-        {{else if this.songs.resolved}}
-          <SongList @ids={{this.songs.resolved}} @radio={{this.radio}} />
-        {{/if}}
-      </section>
-
-      {{#if this.videos}}
+      {{#if @page.loaded}}
         <section>
-          <div class="head">
-            <h4>Music videos</h4>
-            <Button @variant="bare" @onClick={{this.playVideos}}>Play all</Button>
-          </div>
-          {{#if this.videos.isLoading}}
+          <h4>Albums and singles</h4>
+          {{#if this.albums.isLoading}}
             <p class="note">Loading…</p>
-          {{else if this.videos.resolved}}
-            <SongList @ids={{this.videos.resolved}} @radio={{this.radio}} />
+          {{else if this.albums.error}}
+            <p class="error" role="alert">{{messageOf this.albums.error}}</p>
+          {{else}}
+            <ul class="rows">
+              {{#each this.albums.resolved key="id" as |album|}}
+                <li>
+                  <FoundRow
+                    @found={{album}}
+                    @onPlay={{fn this.playAlbum album}}
+                    @onOpen={{fn this.openAlbum album}}
+                  />
+                </li>
+              {{else}}
+                <li class="note">YouTube lists no albums for this artist.</li>
+              {{/each}}
+            </ul>
           {{/if}}
         </section>
+
+        <section>
+          <h4>Songs</h4>
+          {{#if this.songs.isLoading}}
+            <p class="note">Loading…</p>
+          {{else if this.songs.error}}
+            <p class="error" role="alert" data-test-artist-songs-error>{{messageOf
+                this.songs.error
+              }}</p>
+          {{else if this.songs.resolved}}
+            <SongList @ids={{this.songs.resolved}} @radio={{this.radio}} />
+          {{/if}}
+        </section>
+
+        {{#if this.videos}}
+          <section>
+            <div class="head">
+              <h4>Music videos</h4>
+              <Button @variant="bare" @onClick={{this.playVideos}}>Play all</Button>
+            </div>
+            {{#if this.videos.isLoading}}
+              <p class="note">Loading…</p>
+            {{else if this.videos.resolved}}
+              <SongList @ids={{this.videos.resolved}} @radio={{this.radio}} />
+            {{/if}}
+          </section>
+        {{/if}}
+      {{else}}
+        <LoadButton @page={{@page}} />
       {{/if}}
     </div>
 
@@ -224,39 +242,38 @@ export class ArtistView extends Component {
 /**
  * The Album tile: its songs, and Play album.
  */
-export class AlbumView extends Component {
-  @service declare browse: BrowseService;
+export class AlbumView extends Component<{ Args: { page: AlbumPage } }> {
   @service declare radio: RadioService;
 
   get songs() {
-    const { albumSongs } = this.browse;
+    const { songs } = this.args.page;
 
-    return albumSongs ? getPromiseState(albumSongs) : undefined;
+    return songs ? getPromiseState(songs) : undefined;
   }
 
-  playAlbum = () => {
-    const list = this.browse.album?.list;
-
-    if (list) this.radio.playList(list);
-  };
+  playAlbum = () => this.radio.playList(this.args.page.ref.list);
 
   <template>
     <div class="view" data-test-album>
       <div class="head">
         <div>
-          <h3>{{this.browse.album.title}}</h3>
-          {{#if this.browse.album.artist}}
-            <p class="by"><ArtistLink @artist={{this.browse.album.artist}} /></p>
+          <h3>{{@page.ref.title}}</h3>
+          {{#if @page.ref.artist}}
+            <p class="by"><ArtistLink @artist={{@page.ref.artist}} /></p>
           {{/if}}
         </div>
         <Button @variant="primary" @onClick={{this.playAlbum}} data-test-play-album>Play album</Button>
       </div>
       <a
         class="link"
-        href="https://music.youtube.com/playlist?list={{this.browse.album.list}}"
+        href="https://music.youtube.com/playlist?list={{@page.ref.list}}"
         target="_blank"
         rel="noopener noreferrer"
       >Open in YouTube Music</a>
+
+      {{#unless @page.loaded}}
+        <LoadButton @page={{@page}} />
+      {{/unless}}
 
       {{#if this.songs.isLoading}}
         <p class="note">Loading…</p>

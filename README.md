@@ -59,7 +59,7 @@ After that, the mix is on Home under "Your mixes".
 
 Search finds music only: songs, artists and albums. Check or uncheck Songs, Artists and Albums in the Search box to choose what to look for. Songs are song versions only. Check "Videos" to also see music videos, in their own group.
 
-Click an artist or an album in the search results to open it in its own box.
+Click an artist or an album in the search results to open it in its own box. Each artist and each album gets a new box, so you can have many open at once. After a reload, the boxes stay. Click "Load songs" in a box to see its songs again.
 
 When the window is too narrow for all the buttons at the top, they move into a ⋮ menu there. On a narrower window, the light and dark switch moves into that menu too, and on the narrowest, the search box becomes a search button that opens the Search box.
 

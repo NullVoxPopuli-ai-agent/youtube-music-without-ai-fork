@@ -19,16 +19,16 @@ import { OPTIONAL_TILES, type OptionalTile } from "#services/tiles.ts";
 import { MediaQuery } from "#utils/media-query.ts";
 
 import type { TOC } from "@ember/component/template-only";
+import type BrowseService from "#services/browse.ts";
+import type { AlbumPage, ArtistPage, BrowsePage } from "#services/browse.ts";
 import type HistoryService from "#services/history.ts";
 import type SkipsService from "#services/skips.ts";
 import type TilesService from "#services/tiles.ts";
 
-type Pane = "now-playing" | OptionalTile;
+type Pane = "now-playing" | OptionalTile | BrowsePage;
 
 const TITLES: Record<OptionalTile, string> = {
   search: "Search",
-  artist: "Artist",
-  album: "Album",
   home: "Home",
   "up-next": "Up next",
   playlists: "Playlists",
@@ -83,7 +83,7 @@ function defaultLayoutFor(panes: readonly Pane[]): Layout {
   panes.forEach((pane, index) => {
     if (pane === "now-playing") return;
 
-    (MIDDLE.includes(pane) ? middle : right).push(index);
+    (typeof pane === "string" && MIDDLE.includes(pane) ? middle : right).push(index);
   });
 
   const columns = [column([0]), column(middle), column(right)].filter(
@@ -118,102 +118,133 @@ const PaneTile: TOC<{
     hide: (tile: Pane) => void;
   };
 }> = <template>
-  {{#if (eq @pane "now-playing")}}
-    {{! No title bar: the song is the title. A drag on the strip at the top moves the tile. }}
-    <Tile @title="Now playing" @decorations={{false}} data-pane={{@pane}}>
-      <NowPlaying />
-    </Tile>
-  {{else if (eq @pane "skipped")}}
-    {{! A tile with a footer block always shows the footer, so an empty list gets a tile without one. }}
-    {{#if @skips.entries.length}}
+  {{#let (pageOf @pane) as |page|}}
+    {{#if page}}
       <Tile
-        @title="Skipped songs"
-        @onClose={{fn @hide "skipped"}}
-        @closeLabel="Hide skipped songs"
-        data-pane={{@pane}}
+        @title={{page.title}}
+        @onClose={{fn @hide page}}
+        @closeLabel="Close {{page.title}}"
+        data-pane={{page.key}}
       >
-        <:default>
+        {{#let (artistOf page) (albumOf page) as |artist album|}}
+          {{#if artist}}
+            <ArtistView @page={{artist}} />
+          {{else if album}}
+            <AlbumView @page={{album}} />
+          {{/if}}
+        {{/let}}
+      </Tile>
+    {{else if (eq @pane "now-playing")}}
+      {{! No title bar: the song is the title. A drag on the strip at the top moves the tile. }}
+      <Tile @title="Now playing" @decorations={{false}} data-pane={{@pane}}>
+        <NowPlaying />
+      </Tile>
+    {{else if (eq @pane "skipped")}}
+      {{! A tile with a footer block always shows the footer, so an empty list gets a tile without one. }}
+      {{#if @skips.entries.length}}
+        <Tile
+          @title="Skipped songs"
+          @onClose={{fn @hide "skipped"}}
+          @closeLabel="Hide skipped songs"
+          data-pane={{@pane}}
+        >
+          <:default>
+            <SkipHistory />
+          </:default>
+          <:footer>
+            <InlineConfirmButton
+              @onConfirm={{@skips.clear}}
+              @confirmLabel="Clear, and the stats too"
+            >Clear list</InlineConfirmButton>
+          </:footer>
+        </Tile>
+      {{else}}
+        <Tile
+          @title="Skipped songs"
+          @onClose={{fn @hide "skipped"}}
+          @closeLabel="Hide skipped songs"
+          data-pane={{@pane}}
+        >
           <SkipHistory />
-        </:default>
-        <:footer>
-          <InlineConfirmButton
-            @onConfirm={{@skips.clear}}
-            @confirmLabel="Clear, and the stats too"
-          >Clear list</InlineConfirmButton>
-        </:footer>
-      </Tile>
-    {{else}}
-      <Tile
-        @title="Skipped songs"
-        @onClose={{fn @hide "skipped"}}
-        @closeLabel="Hide skipped songs"
-        data-pane={{@pane}}
-      >
-        <SkipHistory />
-      </Tile>
-    {{/if}}
-  {{else if (eq @pane "history")}}
-    {{#if @history.entries.length}}
-      <Tile
-        @title="History"
-        @onClose={{fn @hide "history"}}
-        @closeLabel="Hide history"
-        data-pane={{@pane}}
-      >
-        <:default>
-          <PlayHistory />
-        </:default>
-        <:footer>
-          <InlineConfirmButton @onConfirm={{@history.clear}} @confirmLabel="Clear history">Clear
-            history</InlineConfirmButton>
-        </:footer>
-      </Tile>
-    {{else}}
-      <Tile
-        @title="History"
-        @onClose={{fn @hide "history"}}
-        @closeLabel="Hide history"
-        data-pane={{@pane}}
-      >
-        <PlayHistory />
-      </Tile>
-    {{/if}}
-  {{else}}
-    <Tile
-      @title={{titleOf @pane}}
-      @onClose={{fn @hide @pane}}
-      @closeLabel="Hide {{titleOf @pane}}"
-      data-pane={{@pane}}
-    >
-      {{#if (eq @pane "search")}}
-        <SearchResults />
-      {{else if (eq @pane "artist")}}
-        <ArtistView />
-      {{else if (eq @pane "album")}}
-        <AlbumView />
-      {{else if (eq @pane "home")}}
-        <Home />
-      {{else if (eq @pane "up-next")}}
-        <UpNext />
-      {{else if (eq @pane "playlists")}}
-        <LibrarySection @section="playlists" />
-      {{else if (eq @pane "liked")}}
-        <LibrarySection @section="liked" />
-      {{else if (eq @pane "artists")}}
-        <LibrarySection @section="artists" />
-      {{else if (eq @pane "stats")}}
-        <Stats />
-      {{else if (eq @pane "block-list")}}
-        <ListSettings />
+        </Tile>
       {{/if}}
-    </Tile>
-  {{/if}}
+    {{else if (eq @pane "history")}}
+      {{#if @history.entries.length}}
+        <Tile
+          @title="History"
+          @onClose={{fn @hide "history"}}
+          @closeLabel="Hide history"
+          data-pane={{@pane}}
+        >
+          <:default>
+            <PlayHistory />
+          </:default>
+          <:footer>
+            <InlineConfirmButton @onConfirm={{@history.clear}} @confirmLabel="Clear history">Clear
+              history</InlineConfirmButton>
+          </:footer>
+        </Tile>
+      {{else}}
+        <Tile
+          @title="History"
+          @onClose={{fn @hide "history"}}
+          @closeLabel="Hide history"
+          data-pane={{@pane}}
+        >
+          <PlayHistory />
+        </Tile>
+      {{/if}}
+    {{else}}
+      <Tile
+        @title={{titleOf @pane}}
+        @onClose={{fn @hide @pane}}
+        @closeLabel="Hide {{titleOf @pane}}"
+        data-pane={{slotOf @pane}}
+      >
+        {{#if (eq @pane "search")}}
+          <SearchResults />
+        {{else if (eq @pane "home")}}
+          <Home />
+        {{else if (eq @pane "up-next")}}
+          <UpNext />
+        {{else if (eq @pane "playlists")}}
+          <LibrarySection @section="playlists" />
+        {{else if (eq @pane "liked")}}
+          <LibrarySection @section="liked" />
+        {{else if (eq @pane "artists")}}
+          <LibrarySection @section="artists" />
+        {{else if (eq @pane "stats")}}
+          <Stats />
+        {{else if (eq @pane "block-list")}}
+          <ListSettings />
+        {{/if}}
+      </Tile>
+    {{/if}}
+  {{/let}}
 </template>;
+
+function slotOf(pane: Pane): string {
+  return typeof pane === "string" ? pane : pane.kind;
+}
+
+function artistOf(page: BrowsePage): ArtistPage | undefined {
+  return page.kind === "artist" ? page : undefined;
+}
+
+function albumOf(page: BrowsePage): AlbumPage | undefined {
+  return page.kind === "album" ? page : undefined;
+}
+
+function pageOf(pane: Pane): BrowsePage | undefined {
+  return typeof pane === "string" ? undefined : pane;
+}
 
 /**
  * The title bar text of a tile.
  */
 function titleOf(pane: Pane): string {
+  if (typeof pane !== "string") return pane.title;
+
   return pane === "now-playing" ? "Now playing" : TITLES[pane];
 }
 
@@ -223,6 +254,7 @@ function titleOf(pane: Pane): string {
  * The buttons in the header show and hide the tiles.
  */
 export class Workspace extends Component<{ Element: HTMLDivElement }> {
+  @service declare browse: BrowseService;
   @service declare history: HistoryService;
   @service declare skips: SkipsService;
   @service declare tiles: TilesService;
@@ -233,7 +265,7 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
   get panes(): Pane[] {
     const shown: Pane[] = OPTIONAL_TILES.filter((tile) => this.tiles.shows(tile));
 
-    return (["now-playing"] as Pane[]).concat(shown);
+    return (["now-playing"] as Pane[]).concat(shown, this.browse.pages);
   }
 
   /**
@@ -255,7 +287,8 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
   }
 
   hide = (tile: Pane) => {
-    if (tile !== "now-playing") this.tiles.hide(tile);
+    if (typeof tile !== "string") this.browse.close(tile);
+    else if (tile !== "now-playing") this.tiles.hide(tile);
   };
 
   <template>
@@ -277,7 +310,7 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
     {{else}}
       <div class="stack" ...attributes>
         {{#each this.stack as |pane|}}
-          <div class="slot" data-slot={{pane}}>
+          <div class="slot" data-slot={{slotOf pane}}>
             <PaneTile
               @pane={{pane}}
               @skips={{this.skips}}
