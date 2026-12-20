@@ -34,8 +34,7 @@ export class ListSettings extends Component {
   };
 
   <template>
-    <section class="settings" aria-labelledby="block-list">
-      <h2 id="block-list">Block list</h2>
+    <div class="settings">
       <p class="about">
         Zoundhub rates artists from 1 to 5 by signs of AI-made music. The rating is a guess, so Undo
         takes an artist off the list.
@@ -65,17 +64,12 @@ export class ListSettings extends Component {
           taken off with Undo.
         {{/if}}
       </p>
-    </section>
+    </div>
 
     <style scoped>
       .settings {
         display: grid;
         gap: var(--gap-1);
-      }
-
-      .settings h2 {
-        margin: 0;
-        font-size: 1rem;
       }
 
       .about,

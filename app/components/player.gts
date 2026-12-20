@@ -77,15 +77,27 @@ class YouTubeMix extends Component<Signature> {
 
   <template>
     {{#if this.error}}
-      <p role="alert">{{this.error}}</p>
+      <p class="player error" role="alert">{{this.error}}</p>
     {{else}}
       <div class="player" data-test-player {{this.mount}} ...attributes></div>
     {{/if}}
 
     <style scoped>
+      /**
+       * The tiles move their content around the page, and an iframe that moves loads again,
+       * which stops the song. So the player stays in one place in the page,
+       * and CSS anchor positioning puts it over the screen of the Now playing tile.
+       */
       .player {
-        aspect-ratio: 16 / 9;
-        inline-size: 100%;
+        position: fixed;
+        position-anchor: --radio-screen;
+        position-visibility: anchors-visible;
+        top: anchor(top);
+        left: anchor(left);
+        width: anchor-size(width);
+        height: anchor-size(height);
+        z-index: 1;
+        margin: 0;
         border-radius: var(--radius);
         overflow: hidden;
         background: black;
@@ -95,12 +107,21 @@ class YouTubeMix extends Component<Signature> {
         display: block;
         border: 0;
       }
+
+      .error {
+        display: grid;
+        place-content: center;
+        padding: var(--padding-3);
+        color: white;
+        text-align: center;
+      }
     </style>
   </template>
 }
 
 /**
- * The player, once the radio has a song to start from.
+ * The YouTube player, once the radio has a song to start from.
+ * It shows over the element with `anchor-name: --radio-screen`.
  */
 export class Player extends Component {
   @service declare radio: RadioService;

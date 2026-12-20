@@ -8,9 +8,9 @@ import { SongRow } from "#components/song-row.gts";
 import type RadioService from "#services/radio.ts";
 
 /**
- * The song that plays, and the rest of the mix.
+ * The rest of the mix, after the song that plays.
  */
-export class Queue extends Component {
+export class UpNext extends Component {
   @service declare radio: RadioService;
 
   /**
@@ -23,19 +23,7 @@ export class Queue extends Component {
   }
 
   <template>
-    <section class="queue" aria-labelledby="now-playing">
-      <h2 id="now-playing">Now playing</h2>
-      {{#if this.radio.current}}
-        <SongRow @id={{this.radio.current}} data-test-current>
-          <Button @onClick={{this.radio.skip}}>Skip</Button>
-        </SongRow>
-      {{else}}
-        <p class="empty">Nothing yet.</p>
-      {{/if}}
-    </section>
-
-    <section class="queue" aria-labelledby="up-next">
-      <h2 id="up-next">Up next</h2>
+    <div class="queue" data-test-up-next>
       {{#if this.upNext.length}}
         <ol class="list">
           {{#each this.upNext key="id" as |item|}}
@@ -51,14 +39,9 @@ export class Queue extends Component {
       {{else}}
         <p class="empty">The mix shows here when it loads.</p>
       {{/if}}
-    </section>
+    </div>
 
     <style scoped>
-      .queue h2 {
-        margin-block: 0 var(--gap-1);
-        font-size: 1rem;
-      }
-
       .list {
         margin: 0;
         padding: 0;

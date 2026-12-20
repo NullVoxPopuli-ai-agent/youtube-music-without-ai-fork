@@ -11,6 +11,8 @@ import type DislikesService from "#services/dislikes.ts";
 import type UrlStateService from "#services/url-state.ts";
 import type { ZoundhubArtist } from "#utils/zoundhub.ts";
 
+const RESTART_AFTER_SECONDS = 3;
+
 export interface Match {
   song: Song | undefined;
 
@@ -37,6 +39,11 @@ export default class RadioService extends Service {
   @tracked index = -1;
 
   /**
+   * The state of the player, from its last state change.
+   */
+  @tracked state: YT.PlayerState | undefined;
+
+  /**
    * Videos whose owners do not allow the embedded player.
    */
   unplayable = trackedSet<string>();
@@ -56,6 +63,15 @@ export default class RadioService extends Service {
     return this.playlist.slice(this.index + 1);
   }
 
+  get playing(): boolean {
+    /**
+     * The `YT` global exists only after the YouTube API loads, and the first state comes after that.
+     */
+    if (this.state === undefined) return false;
+
+    return this.state === YT.PlayerState.PLAYING || this.state === YT.PlayerState.BUFFERING;
+  }
+
   /**
    * Starts a new radio from a song.
    */
@@ -73,6 +89,47 @@ export default class RadioService extends Service {
     } else {
       this.#nextMix();
     }
+  };
+
+  togglePlay = () => {
+    if (!this.player) return;
+
+    if (this.playing) {
+      this.player.pauseVideo();
+    } else {
+      this.player.playVideo();
+    }
+  };
+
+  /**
+   * As in other players: a song that played for a few seconds starts again,
+   * and else the song before it plays.
+   * Blocked songs are not "before it", because the radio skipped them.
+   */
+  previous = async () => {
+    if (!this.player) return;
+
+    if (this.player.getCurrentTime() > RESTART_AFTER_SECONDS) {
+      this.player.seekTo(0, true);
+
+      return;
+    }
+
+    for (let index = this.index - 1; index >= 0; index--) {
+      const id = this.playlist[index];
+
+      if (!id || this.unplayable.has(id)) continue;
+
+      const match = await this.match(id).catch(() => undefined);
+
+      if (match?.artist && this.blocklist.blocks(match.artist)) continue;
+
+      this.playAt(index);
+
+      return;
+    }
+
+    this.player.seekTo(0, true);
   };
 
   playAt = (index: number) => {
@@ -105,6 +162,7 @@ export default class RadioService extends Service {
 
   onStateChange = (event: YT.OnStateChangeEvent) => {
     this.#read(event.target);
+    this.state = event.data;
 
     switch (event.data) {
       /**

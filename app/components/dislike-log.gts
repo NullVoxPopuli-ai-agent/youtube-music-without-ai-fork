@@ -3,7 +3,6 @@ import { service } from "@ember/service";
 
 import { Badge } from "nvp.ui/badge";
 import { Button } from "nvp.ui/button";
-import { InlineConfirmButton } from "nvp.ui/inline-confirm-button";
 
 import type DislikesService from "#services/dislikes.ts";
 import type { DislikeState } from "#services/dislikes.ts";
@@ -39,14 +38,7 @@ export class DislikeLog extends Component {
   @service declare dislikes: DislikesService;
 
   <template>
-    <section class="log" aria-labelledby="skipped">
-      <div class="heading">
-        <h2 id="skipped">Skipped songs</h2>
-        {{#if this.dislikes.entries.length}}
-          <InlineConfirmButton @onConfirm={{this.dislikes.clear}} @confirmLabel="Clear">Clear list</InlineConfirmButton>
-        {{/if}}
-      </div>
-
+    <div class="log">
       {{#if this.dislikes.entries.length}}
         <ul class="list">
           {{#each this.dislikes.entries as |entry|}}
@@ -89,22 +81,9 @@ export class DislikeLog extends Component {
       {{else}}
         <p class="empty">Songs that the radio skips show here.</p>
       {{/if}}
-    </section>
+    </div>
 
     <style scoped>
-      .heading {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--gap-2);
-        margin-block-end: var(--gap-1);
-      }
-
-      .heading h2 {
-        margin: 0;
-        font-size: 1rem;
-      }
-
       .list {
         display: grid;
         gap: var(--gap-2);
