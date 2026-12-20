@@ -21,14 +21,28 @@ import {
 } from "#utils/google.ts";
 
 /**
+ * Google gives tokens for an hour. Its answer says how long, and this is for an answer without it.
+ */
+const DEFAULT_LIFETIME_SECONDS = 3600;
+const EARLY_SECONDS = 60;
+
+/**
  * The Google account that dislikes go to.
  *
- * The token lives in memory only, for about an hour.
- * After that, the next rating asks the user to sign in again.
+ * The token lives in memory only, for about an hour. Playing and skipping need no token.
+ * After the hour, the next click that needs YouTube gets a new token first. Google skips
+ * the consent screen for an account that already agreed, so its window opens and closes.
  */
 export default class AccountService extends Service {
   @tracked token: string | undefined;
   @tracked signingIn: Promise<void> | undefined;
+
+  /**
+   * When the token stops working, a minute early, so that no call runs with an old token.
+   * The timer can run late in a background tab, so `ensureSignedIn` checks the time too.
+   */
+  #expiresAt = 0;
+  #expiry: ReturnType<typeof setTimeout> | undefined;
 
   get configured() {
     return GOOGLE_CLIENT_ID !== undefined;
@@ -67,7 +81,7 @@ export default class AccountService extends Service {
             return;
           }
 
-          this.token = response.access_token;
+          this.#keep(response.access_token, response.expires_in ?? DEFAULT_LIFETIME_SECONDS);
           resolve();
         },
         error_callback: (error) =>
@@ -78,9 +92,24 @@ export default class AccountService extends Service {
     });
   }
 
+  #keep(token: string, lifetimeSeconds: number) {
+    const lifetime = Math.max(0, lifetimeSeconds - EARLY_SECONDS) * 1000;
+
+    clearTimeout(this.#expiry);
+    this.token = token;
+    this.#expiresAt = Date.now() + lifetime;
+    this.#expiry = setTimeout(() => (this.token = undefined), lifetime);
+  }
+
+  willDestroy() {
+    super.willDestroy();
+    clearTimeout(this.#expiry);
+  }
+
   signOut = () => {
     const token = this.token;
 
+    clearTimeout(this.#expiry);
     this.token = undefined;
 
     if (token) void loadGoogleIdentity().then((google) => google.accounts.oauth2.revoke(token));
@@ -91,7 +120,7 @@ export default class AccountService extends Service {
    * and the browser allows that window only during a click.
    */
   async ensureSignedIn() {
-    if (this.signedIn) return;
+    if (this.signedIn && Date.now() < this.#expiresAt) return;
 
     this.signIn();
     await this.signingIn;
