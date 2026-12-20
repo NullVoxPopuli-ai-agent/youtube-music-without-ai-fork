@@ -26,6 +26,15 @@ export class AccountButton extends Component {
     return this.dislikes.waiting.length;
   }
 
+  get signInHint() {
+    const { waiting } = this;
+
+    if (waiting === 0) return "Sign in with Google to like and dislike songs on YouTube";
+    if (waiting === 1) return "Sign in with Google to send the dislike of 1 skipped song";
+
+    return `Sign in with Google to send the dislikes of ${waiting} skipped songs`;
+  }
+
   <template>
     {{#if this.account.signedIn}}
       <Button @variant="bare" @onClick={{this.account.signOut}}>Sign out</Button>
@@ -33,18 +42,16 @@ export class AccountButton extends Component {
       <Button
         @variant="primary"
         @onClick={{this.dislikes.signInAndSend}}
-        @tooltip="Sign in with Google so that skipped songs get a dislike on YouTube"
+        @tooltip={{this.signInHint}}
+        data-test-sign-in
       >
+        Sign in
         {{#if this.waiting}}
-          Sign in to send
-          {{this.waiting}}
-          dislikes
-        {{else}}
-          Sign in
+          ({{this.waiting}})
         {{/if}}
       </Button>
     {{else}}
-      <Button @disabled="Dislikes need a Google OAuth client id in .env.local. See the README.">Sign
+      <Button @disabled="Google sign-in is not set up for this app yet. See CONTRIBUTING.md.">Sign
         in</Button>
     {{/if}}
     {{#if this.error}}

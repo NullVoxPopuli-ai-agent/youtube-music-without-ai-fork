@@ -1,6 +1,64 @@
 @import "nvp.ui/variables.css";
 @import "nvp.ui/focus.css";
 
+/**
+ * YouTube colors on top of the nvp.ui variables.
+ * nvp.ui components import variables.css again, after this file,
+ * so each selector here has one more type selector, to win over it.
+ */
+html:root,
+html .theme-light {
+  --font: "Roboto", "Arial", sans-serif;
+  --radius: 0.75rem;
+  --button-border-radius: 1.125rem;
+
+  --color-text: #0f0f0f;
+  --color-primary: #ff0033;
+  --color-secondary: #065fd4;
+  --color-danger: #ff8a80;
+  --color-page-background: #f9f9f9;
+  --border-color: #e5e5e5;
+  --button-color: #f2f2f2;
+  --header-background: #ffffff;
+  --reason-background-color: #f2f2f2;
+  /**
+   * Darker red, so that white text on it has enough contrast.
+   */
+  --button-primary-shade: 12%;
+
+  --window-background: #ffffff;
+  --window-border-color: #e5e5e5;
+  --window-title-bar-background: #ffffff;
+  --window-active-title-bar-background: #f2f2f2;
+  --window-active-border-color: #909090;
+}
+
+html .theme-dark {
+  --color-text: #f1f1f1;
+  --color-primary: #ff0033;
+  --color-secondary: #3ea6ff;
+  --color-danger: #c62828;
+  --color-page-background: #0f0f0f;
+  --border-color: #3f3f3f;
+  --button-color: #272727;
+  --header-background: #0f0f0f;
+  --reason-background-color: #272727;
+  --button-primary-shade: 12%;
+
+  --window-background: #181818;
+  --window-border-color: #303030;
+  --window-title-bar-background: #181818;
+  --window-active-title-bar-background: #212121;
+  --window-active-border-color: #717171;
+}
+
+/**
+ * White text on YouTube red, as on YouTube.
+ */
+.nvp__button[data-variant="primary"] {
+  color: #ffffff;
+}
+
 body {
   margin: 0;
   font-family: var(--font);

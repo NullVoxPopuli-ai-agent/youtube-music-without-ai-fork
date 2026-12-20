@@ -20,7 +20,7 @@ A music radio that skips songs made by AI.
 
 ## The parts of the screen
 
-- Now playing: the song that plays now, with buttons for back, pause and next.
+- Now playing: the song that plays now. It has buttons for thumbs down, back, pause, next and thumbs up. A thumbs down also skips the song.
 - Up next: the songs that come next. A red label means that the radio will skip the song.
 - Skipped songs: the songs that the radio skipped.
 - Stats: how many songs the radio skipped, and the artists that it skipped most.
@@ -46,7 +46,8 @@ The radio then plays that artist again, and takes the thumbs down back.
 
 - The list of skipped songs and the stats stay in this browser only. Another computer or phone does not see them.
 - "Clear list" deletes the skipped songs and the stats.
-- The thumbs down on YouTube works only after somebody sets up Google sign-in. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- The app has its own copy of the Zoundhub list. When the app opens, it looks for a newer list on Zoundhub and uses it if there is one.
+- Thumbs up and thumbs down on YouTube work only after somebody sets up Google sign-in. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## For developers
 

@@ -9,7 +9,17 @@ pnpm start
 
 Open the URL that Vite prints.
 
-The app gets the Zoundhub list through the Vite server (`/zoundhub`), because zoundhub.com does not allow calls from other sites. Use `pnpm start` or `pnpm build && pnpm preview`. A static host must proxy `/zoundhub/*` to `https://zoundhub.com/*`.
+## The Zoundhub list
+
+The app has a copy of the list in [`app/data/zoundhub-artists.json`](app/data/zoundhub-artists.json), with only the fields that it reads. To get the newest list into the repository:
+
+```sh
+pnpm update:zoundhub
+```
+
+When the app starts, it loads that copy first. Then it asks zoundhub.com for the list (`/zoundhub/data/artists-all.json`). If the ETag is the same, or the newest change in the list is not newer, the app keeps its copy. Otherwise it uses the new list. The browser keeps the last download and asks again only with its ETag, so an unchanged list is not downloaded again.
+
+zoundhub.com does not allow calls from other sites, so the update check goes through the Vite server (`/zoundhub`) in `pnpm start` and `pnpm preview`. On a static host, proxy `/zoundhub/*` to `https://zoundhub.com/*`. Without the proxy, the app works with its copy of the list, and the Block list tile says that the check did not work.
 
 ## Check your work
 
@@ -19,9 +29,9 @@ The app gets the Zoundhub list through the Vite server (`/zoundhub`), because zo
 
 [AGENTS.md](AGENTS.md) has the scripts, the project layout and the conventions.
 
-## Dislikes on YouTube
+## Likes and dislikes on YouTube
 
-Dislikes need an OAuth client of your own. The sign-in runs in the browser, with Google Identity Services, so the app needs no server for it. This takes about 10 minutes, once.
+The thumbs up and thumbs down buttons, and the dislikes of skipped songs, need an OAuth client of your own. The sign-in runs in the browser, with Google Identity Services, so the app needs no server for it. This takes about 10 minutes, once.
 
 1. Open https://console.cloud.google.com/ and make a project.
 2. In "APIs & Services", enable "YouTube Data API v3".
@@ -38,7 +48,7 @@ Dislikes need an OAuth client of your own. The sign-in runs in the browser, with
 
 The client ID is not a secret. It goes into the build.
 
-Each dislike costs 50 of the 10,000 quota units that the project gets each day, so about 200 dislikes a day. The sign-in lasts about an hour. Skipped songs wait in the list as "Not sent" until you sign in again.
+Each like or dislike costs 50 of the 10,000 quota units that the project gets each day, so about 200 a day. Reading the rating of the song that plays costs 1 unit. The sign-in lasts about an hour. Skipped songs wait in the list as "Not sent" until you sign in again.
 
 ## How it decides
 
@@ -48,6 +58,10 @@ Each dislike costs 50 of the 10,000 quota units that the project gets each day, 
 - The default skips artists that Zoundhub rates 4 or 5, which Zoundhub calls "AI flagged". The setting is in the URL (`?minRating=3`).
 - Undo takes the dislike back and stops the skips for that artist.
 - The skipped songs, the Undo list and the tile layout are in `localStorage`.
+
+## Colors
+
+[`app/styles/app.css`](app/styles/app.css) sets YouTube colors and the Roboto font on top of the nvp.ui variables.
 
 ## Layout
 
