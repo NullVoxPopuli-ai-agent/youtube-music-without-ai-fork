@@ -1,8 +1,9 @@
 import { tracked } from "@glimmer/tracking";
 import Service, { service } from "@ember/service";
 
-import { albumOfDescription, type Found, uploadsOf } from "#utils/google.ts";
+import { albumOfDescription, type Found, songFromFound, uploadsOf } from "#utils/google.ts";
 import { readAll } from "#utils/list-reader.ts";
+import { readStored, writeStored } from "#utils/storage.ts";
 
 import type AccountService from "#services/account.ts";
 import type RadioService from "#services/radio.ts";
@@ -46,6 +47,8 @@ function sameTitle(a: string, b: string): boolean {
  * The Artist and Album tiles: what they show, and how a song leads to its artist and its album.
  * Every load starts from a click.
  */
+const TOPICS_KEY = "radio-filter/topic-channels";
+
 export default class BrowseService extends Service {
   @service declare account: AccountService;
   @service declare radio: RadioService;
@@ -58,6 +61,11 @@ export default class BrowseService extends Service {
   @tracked artistVideos: Promise<string[]> | undefined;
 
   @tracked album: AlbumRef | undefined;
+
+  /**
+   * The " - Topic" channels found by name, so each artist costs the channel search once.
+   */
+  #topics = new Map<string, string>(readStored<[string, string][]>(TOPICS_KEY) ?? []);
   @tracked albumSongs: Promise<string[]> | undefined;
 
   /**
@@ -69,10 +77,10 @@ export default class BrowseService extends Service {
     this.artist = artist;
     this.tiles.show("artist");
 
-    const albums = this.#albumsOf(artist);
+    const topic = this.topicOf(artist);
 
-    this.artistAlbums = albums;
-    this.artistSongs = albums.then((found) => this.#songsOf(found.slice(0, ALBUMS_FOR_SONGS)));
+    this.artistAlbums = topic.then((id) => this.#albumsOf(id));
+    this.artistSongs = topic.then((id) => this.#songsOfArtist(artist, id));
     this.artistVideos =
       artist.channelId && artist.channelId !== artist.topicId
         ? this.#read(uploadsOf(artist.channelId))
@@ -174,27 +182,68 @@ export default class BrowseService extends Service {
   }
 
   /**
-   * The albums of an artist: the playlists of its " - Topic" channel (1 unit).
-   * Without that channel, an album search finds it (100 units).
+   * The artist's " - Topic" channel: known from a song version, remembered from before,
+   * or found by name with one channel search (100 units).
    */
-  async #albumsOf(artist: ArtistRef): Promise<Found[]> {
+  async topicOf(artist: ArtistRef): Promise<string> {
+    if (artist.topicId) return artist.topicId;
+
+    const key = artist.name.toLocaleLowerCase();
+    const known = this.#topics.get(key);
+
+    if (known) return known;
+
     await this.account.ensureSignedIn();
 
-    if (artist.topicId) {
-      const owned = await this.account.channelPlaylists(artist.topicId);
-      const albums = owned.filter((found) => found.kind === "album");
+    const found = await this.account.findTopicChannel(artist.name);
 
-      if (albums.length) return albums;
+    if (!found) {
+      throw new Error(
+        `YouTube did not find the channel "${artist.name} - Topic", which has the songs.`,
+      );
     }
 
-    const found = await this.account.searchAlbums(artist.name);
-    const ofArtist = found.filter((album) => sameTitle(nameOf(album.channel), artist.name));
+    this.#topics.set(key, found);
+    writeStored(TOPICS_KEY, Array.from(this.#topics));
 
-    if (!artist.topicId && ofArtist[0]) {
-      this.artist = { ...artist, topicId: ofArtist[0].channelId };
+    if (this.artist === artist) this.artist = { ...artist, topicId: found };
+
+    return found;
+  }
+
+  /**
+   * The albums and singles of the " - Topic" channel (1 unit).
+   */
+  async #albumsOf(topicId: string): Promise<Found[]> {
+    await this.account.ensureSignedIn();
+
+    const owned = await this.account.channelPlaylists(topicId);
+
+    return owned.filter((found) => found.kind === "album");
+  }
+
+  /**
+   * The songs of the " - Topic" channel, most viewed first (100 units).
+   * If YouTube lists none, the songs of the first albums fill in, which the hidden player reads.
+   */
+  async #songsOfArtist(artist: ArtistRef, topicId: string): Promise<string[]> {
+    await this.account.ensureSignedIn();
+
+    const songs = await this.account.channelSongs(topicId);
+
+    if (songs.length) {
+      this.radio.know(songs.map(songFromFound));
+
+      return songs.map((song) => song.id);
     }
 
-    return ofArtist.length ? ofArtist : found;
+    const albums = await this.#albumsOf(topicId);
+
+    if (!albums.length) {
+      throw new Error(`YouTube listed no songs and no albums for ${artist.name}.`);
+    }
+
+    return this.#songsOf(albums.slice(0, ALBUMS_FOR_SONGS));
   }
 
   async #songsOf(albums: Found[]): Promise<string[]> {

@@ -1,44 +1,30 @@
 /**
- * Reads the video ids of a YouTube list (a mix, an album, a playlist) with a hidden player
- * that never plays. The Data API cannot read a mix, and the visible player must keep playing.
+ * Reads the video ids of a YouTube list (a mix, an album, a playlist) with hidden players
+ * that never play. The Data API cannot read a mix, and the visible player must keep playing.
+ *
+ * Each read gets its own player, which goes away when it has the songs, so the answer of one
+ * read can never be taken for the answer of another.
  */
 export class ListReader {
-  #ready: Promise<YT.Player>;
-  #resolveReady!: (player: YT.Player) => void;
-
-  #waiting:
-    { resolve: (ids: string[]) => void; reject: (error: Error) => void; timer: number } | undefined;
+  #host: Promise<{ element: HTMLElement; api: typeof YT }>;
+  #resolveHost!: (host: { element: HTMLElement; api: typeof YT }) => void;
 
   /**
-   * One read at a time, because the hidden player holds one list.
-   */
-  #chain: Promise<unknown> = Promise.resolve();
-  #last = "";
-
-  /**
-   * A second read of one list gives the same songs, and the hidden player sends no new event for it.
+   * A second read of one list gives the same songs.
    */
   #cache = new Map<string, Promise<string[]>>();
 
   constructor() {
-    this.#ready = new Promise((resolve) => (this.#resolveReady = resolve));
+    this.#host = new Promise((resolve) => (this.#resolveHost = resolve));
   }
 
   /**
-   * Makes the hidden player in `element`. Returns what removes it.
+   * The element that holds the hidden players. Returns what removes them.
    */
   mount(element: HTMLElement, api: typeof YT): () => void {
-    const player = new api.Player(element, {
-      width: "1",
-      height: "1",
-      playerVars: { autoplay: 0, mute: 1 },
-      events: {
-        onReady: (event) => this.#resolveReady(event.target),
-        onStateChange: (event) => this.#onStateChange(event),
-      },
-    });
+    this.#resolveHost({ element, api });
 
-    return () => player.destroy();
+    return () => element.replaceChildren();
   }
 
   read(list: string): Promise<string[]> {
@@ -46,9 +32,8 @@ export class ListReader {
 
     if (cached) return cached;
 
-    const read = this.#chain.then(() => this.#read(list));
+    const read = this.#read(list);
 
-    this.#chain = read.catch(() => undefined);
     this.#cache.set(list, read);
     read.catch(() => this.#cache.delete(list));
 
@@ -56,46 +41,37 @@ export class ListReader {
   }
 
   async #read(list: string): Promise<string[]> {
-    const player = await this.#ready;
+    const { element, api } = await this.#host;
+    const target = document.createElement("div");
+
+    element.append(target);
 
     return new Promise((resolve, reject) => {
-      const timer = window.setTimeout(() => {
-        this.#waiting = undefined;
-        reject(new Error("YouTube did not give the songs of this list."));
-      }, 10_000);
+      let done = false;
+      const finish = (ids: string[] | undefined) => {
+        if (done) return;
 
-      this.#waiting = { resolve, reject, timer };
-      player.cuePlaylist({ list, listType: "playlist" });
+        done = true;
+        window.clearTimeout(timer);
+        player.destroy();
+        target.remove();
+
+        if (ids) resolve(ids);
+        else reject(new Error("YouTube could not load this list."));
+      };
+      const check = (event: { target: YT.Player }) => {
+        const ids = event.target.getPlaylist();
+
+        if (ids?.length) finish(ids);
+      };
+      const timer = window.setTimeout(() => finish(undefined), 10_000);
+      const player = new api.Player(target, {
+        width: "1",
+        height: "1",
+        playerVars: { listType: "playlist", list, autoplay: 0, mute: 1 },
+        events: { onReady: check, onStateChange: check, onError: () => finish(undefined) },
+      });
     });
-  }
-
-  /**
-   * The first "cued" event can come before the songs, or carry the list of the last read.
-   */
-  #onStateChange(event: YT.OnStateChangeEvent) {
-    const waiting = this.#waiting;
-
-    if (!waiting || event.data !== YT.PlayerState.CUED) return;
-
-    const ids = event.target.getPlaylist() ?? [];
-    const key = ids.join();
-
-    if (ids.length === 0) return;
-
-    this.#waiting = undefined;
-    window.clearTimeout(waiting.timer);
-
-    /**
-     * When YouTube cannot load a list, the player keeps the last one, and reports it again.
-     */
-    if (key === this.#last) {
-      waiting.reject(new Error("YouTube could not load this list."));
-
-      return;
-    }
-
-    this.#last = key;
-    waiting.resolve(ids);
   }
 }
 

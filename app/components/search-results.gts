@@ -68,6 +68,10 @@ export class SearchResults extends Component {
     this.search.run(typeof text === "string" ? text : "");
   };
 
+  get firstArtist() {
+    return this.state?.resolved?.artists[0]?.title ?? "this artist";
+  }
+
   get albumSongs(): readonly string[] {
     return this.search.includeVideos ? [] : (this.state?.resolved?.albumSongs ?? []);
   }
@@ -186,7 +190,7 @@ export class SearchResults extends Component {
               {{/if}}
             {{/let}}
             {{#if (and (eq kind "track") this.albumSongs.length)}}
-              <h4 class="from">From their albums</h4>
+              <h4 class="from">More songs by {{this.firstArtist}}</h4>
               <ul class="list" data-test-album-songs>
                 {{#each this.albumSongs key="@identity" as |id|}}
                   <li>

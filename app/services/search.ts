@@ -3,10 +3,10 @@ import { trackedSet } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 
 import { type SearchKind, type SearchResults, songFromFound } from "#utils/google.ts";
-import { readAll } from "#utils/list-reader.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
 
 import type AccountService from "#services/account.ts";
+import type BrowseService from "#services/browse.ts";
 import type RadioService from "#services/radio.ts";
 import type TilesService from "#services/tiles.ts";
 
@@ -17,7 +17,6 @@ const TOPIC = /\s-\sTopic$/i;
  * Fewer song versions than this, and the songs of the albums fill in.
  */
 const FEW_SONGS = 5;
-const ALBUMS_FOR_SONGS = 3;
 const VIDEOS_KEY = "radio-filter/search-videos";
 
 export const SEARCH_KINDS: readonly SearchKind[] = ["track", "artist", "album"];
@@ -29,6 +28,7 @@ export const SEARCH_KINDS: readonly SearchKind[] = ["track", "artist", "album"];
 export default class SearchService extends Service {
   @service declare account: AccountService;
   @service declare radio: RadioService;
+  @service declare browse: BrowseService;
   @service declare tiles: TilesService;
 
   @tracked query = "";
@@ -67,26 +67,36 @@ export default class SearchService extends Service {
 
   /**
    * YouTube's search often finds an artist's music videos, and few of its song versions.
-   * Album lists belong to the artist's " - Topic" channel, so their songs are song versions,
-   * and the hidden player reads them for free. An album search costs 100 units, so it runs
-   * only when the albums are not here yet.
+   * Then the songs of the first artist's " - Topic" channel fill in: one channel search to find
+   * that channel (once for each artist), and one search in it (100 units each).
    */
-  async #withAlbumSongs(query: string, results: SearchResults): Promise<SearchResults> {
+  async #withArtistSongs(results: SearchResults): Promise<SearchResults> {
     const songVersions = results.songs.filter((song) => TOPIC.test(song.channel));
+    const artist = results.artists[0];
 
-    if (this.includeVideos || songVersions.length >= FEW_SONGS) return results;
+    if (this.includeVideos || songVersions.length >= FEW_SONGS || !artist) return results;
 
-    const albums = results.albums.length ? results.albums : await this.account.searchAlbums(query);
-    const lists = await readAll(
-      this.radio.reader,
-      albums.slice(0, ALBUMS_FOR_SONGS).map((album) => album.id),
-    );
-    const known = new Set(results.songs.map((song) => song.id));
-    const albumSongs = Array.from(new Set(lists.flat())).filter((id) => !known.has(id));
+    try {
+      const topicId = await this.browse.topicOf(
+        TOPIC.test(artist.channel)
+          ? { name: artist.title, topicId: artist.channelId }
+          : { name: artist.title, channelId: artist.channelId },
+      );
+      const songs = await this.account.channelSongs(topicId);
+      const known = new Set(results.songs.map((song) => song.id));
 
-    this.radio.describe(albumSongs);
+      this.radio.know(songs.map(songFromFound));
 
-    return { ...results, albumSongs };
+      return {
+        ...results,
+        albumSongs: songs.map((song) => song.id).filter((id) => !known.has(id)),
+      };
+    } catch {
+      /**
+       * The search results stand without the extra songs.
+       */
+      return results;
+    }
   }
 
   /**
@@ -114,7 +124,7 @@ export default class SearchService extends Service {
          */
         this.radio.know(results.songs.map(songFromFound));
 
-        return kinds.includes("track") ? this.#withAlbumSongs(query.trim(), results) : results;
+        return kinds.includes("track") ? this.#withArtistSongs(results) : results;
       });
   };
 }

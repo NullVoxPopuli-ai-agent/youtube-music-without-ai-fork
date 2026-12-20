@@ -130,7 +130,7 @@ export class ArtistView extends Component {
                 />
               </li>
             {{else}}
-              <li class="note">No albums found.</li>
+              <li class="note">YouTube lists no albums for this artist.</li>
             {{/each}}
           </ul>
         {{/if}}
@@ -140,6 +140,10 @@ export class ArtistView extends Component {
         <h4>Songs</h4>
         {{#if this.songs.isLoading}}
           <p class="note">Loading…</p>
+        {{else if this.songs.error}}
+          <p class="error" role="alert" data-test-artist-songs-error>{{messageOf
+              this.songs.error
+            }}</p>
         {{else if this.songs.resolved}}
           <SongList @ids={{this.songs.resolved}} @radio={{this.radio}} />
         {{/if}}

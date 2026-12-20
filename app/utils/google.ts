@@ -253,7 +253,7 @@ export interface SearchResults {
   albums: Found[];
   artists: Found[];
   /**
-   * Song versions from the albums that the search found, by id, when the search found few.
+   * Song versions of the first artist, by id, when the search found few.
    */
   albumSongs?: string[];
 }
@@ -485,6 +485,15 @@ export async function searchAlbums(token: string, query: string): Promise<Found[
   return (await searchItems(token, { q: query, type: "playlist" })).filter(
     (found) => found.kind === "album",
   );
+}
+
+/**
+ * The songs of a channel, most viewed first. For an artist's " - Topic" channel, these are its
+ * song versions. Such a channel has no uploads list, so a search in the channel finds them.
+ * It costs 100 quota units.
+ */
+export function channelSongs(token: string, channelId: string): Promise<Found[]> {
+  return searchItems(token, { channelId, type: "video", order: "viewCount", maxResults: "50" });
 }
 
 /**

@@ -4,6 +4,7 @@ import Service from "@ember/service";
 import {
   addToPlaylist,
   channelPlaylists,
+  channelSongs,
   findTopicChannel,
   followedArtists,
   type Found,
@@ -144,6 +145,10 @@ export default class AccountService extends Service {
 
   async channelPlaylists(channelId: string): Promise<Found[]> {
     return this.#withToken((token) => channelPlaylists(token, channelId));
+  }
+
+  async channelSongs(channelId: string): Promise<Found[]> {
+    return this.#withToken((token) => channelSongs(token, channelId));
   }
 
   async searchAlbums(query: string): Promise<Found[]> {
