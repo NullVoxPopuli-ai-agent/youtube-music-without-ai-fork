@@ -1,0 +1,91 @@
+name: CI
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: wyvox/action@v2.0.0
+        with:
+          node-version: 24
+      - run: pnpm lint
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: wyvox/action@v2.0.0
+        with:
+          node-version: 24
+      - run: pnpm test
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: wyvox/action@v2.0.0
+        with:
+          node-version: 24
+      - run: pnpm build
+      # Checks the Worker and its config, with no upload.
+      - run: pnpm wrangler deploy --dry-run
+
+  # Runs only on a push to main, and only when every check above passed.
+  # Pull requests do not get the secrets, so this would fail there anyway.
+  deploy:
+    name: "Deploy: Production"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint, test, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://music.nullvoxpopuli-account.workers.dev
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Check the deploy settings
+        run: |
+          missing=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN (secret)"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID (secret)"
+          [ -n "$VITE_GOOGLE_CLIENT_ID" ] || echo "::warning::VITE_GOOGLE_CLIENT_ID (variable) is not set, so sign-in is off in this deploy."
+          if [ -n "$missing" ]; then
+            echo "::error::Set these in Settings > Secrets and variables > Actions:$missing. See CONTRIBUTING.md."
+            exit 1
+          fi
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+      - uses: wyvox/action@v2.0.0
+        with:
+          node-version: 24
+      - run: pnpm build
+        env:
+          # Not a secret: it ends up in the built JavaScript. A repository variable, not a secret.
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+      - run: pnpm wrangler deploy --message="$HEAD_SHA"
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          HEAD_SHA: ${{ github.sha }}

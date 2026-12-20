@@ -23,3 +23,6 @@ package-lock.json
 
 # Written by scripts/update-zoundhub.mjs, one artist per line
 /app/data/zoundhub-artists.json
+
+# wrangler dev state
+/.wrangler/

@@ -37,7 +37,7 @@ The thumbs up and thumbs down buttons need an OAuth client of your own. The radi
 2. In "APIs & Services", enable "YouTube Data API v3".
 3. In "OAuth consent screen", choose "External", and add your Google account as a test user.
 4. In "Credentials", make an "OAuth client ID" of type "Web application".
-5. Add `http://localhost:4200` (or the port that you use) to "Authorized JavaScript origins". Add the address of each host that serves the app too.
+5. Add `http://localhost:4200` (or the port that you use) and `https://music.nullvoxpopuli-account.workers.dev` to "Authorized JavaScript origins".
 6. Put the client ID in `.env.local`:
 
    ```sh
@@ -55,7 +55,23 @@ Search and the library also use the YouTube Data API, with the same sign-in:
 - One search is one `search.list` call for all the checked kinds, so it costs 100 units, about 100 searches a day. A search runs only on submit, not when a checkbox changes.
 - Artists are channels. Albums are playlists, and a playlist whose id starts with `OLAK5uy_` is one that YouTube made for an album.
 - "Play" on an artist plays the `UULF` playlist of its channel: the long videos, without Shorts, which the embedded player does not play. YouTube does not document the `UULF` prefix.
-- The library reads the playlists, the liked videos (`myRating=like`) and the subscriptions of the account: 1 unit each, only when the user clicks "Show my library" or "Reload". Lists show only the ratings that this browser knows, with no call. The sign-in lasts about an hour.
+- The library reads the playlists, the liked videos (`myRating=like`) and the subscriptions of the account: 1 unit each, only when the user clicks "Show my library" or "Reload". Lists show only the ratings that this browser knows, with no call. A token lasts about an hour, and music plays without one. After the hour, the next click that needs YouTube gets a new token first. Google does not ask again for consent, so its window opens and closes.
+
+## Deploy
+
+CI (`.github/workflows/ci.yml`) runs lint, the tests and the build on each pull request and each push to `main`. On a push to `main`, after all three pass, it deploys to the Cloudflare Worker `music`: https://music.nullvoxpopuli-account.workers.dev
+
+The Worker (`worker/index.ts`, `wrangler.jsonc`) serves `dist`, sends `index.html` for a URL with no file, and passes the Zoundhub list through at `/zoundhub/data/artists-all.json`. So the Zoundhub update check works in production too.
+
+Set these once, in the GitHub settings of the repository, under "Secrets and variables", then "Actions":
+
+| Name                    | Kind     | Value                                                                  |
+| ----------------------- | -------- | ---------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | Secret   | A Cloudflare API token from the "Edit Cloudflare Workers" template     |
+| `CLOUDFLARE_ACCOUNT_ID` | Secret   | The id in the dashboard URL: `dash.cloudflare.com/<account id>/…`      |
+| `VITE_GOOGLE_CLIENT_ID` | Variable | The OAuth client ID. It is not a secret: it is in the built JavaScript |
+
+To try the Worker on your computer: `pnpm build && pnpm wrangler dev`, then open `http://localhost:8787`. The YouTube player does not play on `127.0.0.1`.
 
 ## How it decides
 

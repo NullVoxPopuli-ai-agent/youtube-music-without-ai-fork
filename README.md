@@ -2,6 +2,8 @@
 
 A music radio that skips songs made by AI.
 
+Open it: https://music.nullvoxpopuli-account.workers.dev
+
 | Light                                                                    | Dark                                                                   |
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
 | ![The app on a computer, light mode](docs/screenshots/desktop-light.png) | ![The app on a computer, dark mode](docs/screenshots/desktop-dark.png) |
