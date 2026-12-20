@@ -6,7 +6,6 @@ import { Badge } from "nvp.ui/badge";
 import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
-import { StartForm } from "#components/start-form.gts";
 import PauseIcon from "~icons/material-symbols/pause-rounded";
 import PlayIcon from "~icons/material-symbols/play-arrow-rounded";
 import NextIcon from "~icons/material-symbols/skip-next-rounded";
@@ -24,6 +23,7 @@ import type { Rating } from "#utils/google.ts";
 
 /**
  * The song that plays, its controls, and the last song that the radio skipped.
+ * The form for a new radio is in its own tile.
  * The `Player` shows over the screen of this tile.
  */
 export class NowPlaying extends Component {
@@ -110,7 +110,7 @@ export class NowPlaying extends Component {
     <div class="now" data-test-now-playing>
       <div class="screen">
         {{#unless this.radio.seed}}
-          <p class="hint">Paste a song link below to start a radio.</p>
+          <p class="hint">Paste a song link in "Start a radio".</p>
         {{/unless}}
       </div>
 
@@ -206,8 +206,6 @@ export class NowPlaying extends Component {
           {{this.lastSkipped.artist.rating}})
         </p>
       {{/if}}
-
-      <StartForm />
     </div>
 
     <style scoped>

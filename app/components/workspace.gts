@@ -7,6 +7,7 @@ import { Tile, TileTree } from "nvp.ui/tile-tree";
 import { DislikeLog } from "#components/dislike-log.gts";
 import { ListSettings } from "#components/list-settings.gts";
 import { NowPlaying } from "#components/now-playing.gts";
+import { StartForm } from "#components/start-form.gts";
 import { Stats } from "#components/stats.gts";
 import { UpNext } from "#components/up-next.gts";
 import { MediaQuery } from "#utils/media-query.ts";
@@ -16,14 +17,25 @@ import type DislikesService from "#services/dislikes.ts";
 
 /**
  * The saved layout knows each tile by its index in this list, so new tiles go at the end.
- * On a narrow screen, the tiles stack in this order.
  */
-const PANES = ["now-playing", "up-next", "skipped", "stats", "block-list"] as const;
+const PANES = ["now-playing", "up-next", "skipped", "stats", "block-list", "start"] as const;
 
 type Pane = (typeof PANES)[number];
 
 /**
- * Now playing on the left, Up next in the middle,
+ * On a narrow screen, the tiles stack in this order.
+ */
+const STACK: readonly Pane[] = [
+  "now-playing",
+  "start",
+  "up-next",
+  "skipped",
+  "stats",
+  "block-list",
+];
+
+/**
+ * Now playing on the left, Start a radio over Up next in the middle,
  * and Skipped songs, Stats and Block list stacked on the right.
  * The numbers are indexes in `PANES`.
  */
@@ -34,7 +46,7 @@ const defaultLayout = {
   second: {
     orientation: "horizontal",
     sizes: [55, 45],
-    first: 1,
+    first: { orientation: "vertical", sizes: [12, 88], first: 5, second: 1 },
     second: {
       orientation: "vertical",
       sizes: [45, 55],
@@ -76,6 +88,10 @@ const PaneTile: TOC<{ Args: { pane: Pane; dislikes: DislikesService } }> = <temp
     <Tile @title="Stats" data-pane={{@pane}}>
       <Stats />
     </Tile>
+  {{else if (eq @pane "start")}}
+    <Tile @title="Start a radio" data-pane={{@pane}}>
+      <StartForm />
+    </Tile>
   {{else if (eq @pane "block-list")}}
     <Tile @title="Block list" data-pane={{@pane}}>
       <ListSettings />
@@ -105,7 +121,7 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
       </TileTree>
     {{else}}
       <div class="stack" ...attributes>
-        {{#each PANES as |pane|}}
+        {{#each STACK as |pane|}}
           <div class="slot" data-slot={{pane}}>
             <PaneTile @pane={{pane}} @dislikes={{this.dislikes}} />
           </div>

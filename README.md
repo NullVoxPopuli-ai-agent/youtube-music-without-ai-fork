@@ -15,12 +15,13 @@ A music radio that skips songs made by AI.
 
 1. Find a song on [YouTube Music](https://music.youtube.com).
 2. Copy the link of the song.
-3. Paste the link into the box under "Start a radio from a song".
+3. Paste the link into the box in "Start a radio".
 4. Click "Start".
 
 ## The parts of the screen
 
 - Now playing: the song that plays now. It has buttons for thumbs down, back, pause, next and thumbs up. A thumbs down also skips the song.
+- Start a radio: the box for the song link.
 - Up next: the songs that come next. A red label means that the radio will skip the song.
 - Skipped songs: the songs that the radio skipped.
 - Stats: how many songs the radio skipped, and the artists that it skipped most.

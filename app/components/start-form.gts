@@ -33,11 +33,11 @@ export class StartForm extends Component {
 
   <template>
     <form class="start" {{on "submit" this.submit}}>
-      <label for="song">Start a radio from a song</label>
       <div class="row">
         <input
           id="song"
           name="song"
+          aria-label="Link to a song"
           type="text"
           placeholder="https://music.youtube.com/watch?v=…"
           autocomplete="off"
