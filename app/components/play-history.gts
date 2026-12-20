@@ -43,7 +43,7 @@ export class PlayHistory extends Component {
                     <Button
                       class="play"
                       @variant="bare"
-                      @onClick={{fn this.radio.start entry.song.id}}
+                      @onClick={{fn this.radio.playNow entry.song.id}}
                     >Play</Button>
                   {{/if}}
                   <SongActions @id={{entry.song.id}} />

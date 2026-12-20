@@ -22,7 +22,7 @@ function messageOf(error: { original?: unknown } | null | undefined) {
 }
 
 /**
- * Song rows with the flag, the ⋮ menu and Play. Play starts a radio from the song.
+ * Song rows with Play and the ⋮ menu. Play plays the song now, and then the queue goes on.
  */
 const SongList: TOC<{ Args: { ids: readonly string[]; radio: RadioService } }> = <template>
   <ul class="list">
@@ -33,7 +33,7 @@ const SongList: TOC<{ Args: { ids: readonly string[]; radio: RadioService } }> =
             {{#if skipped}}
               <span class="play"></span>
             {{else}}
-              <Button class="play" @variant="bare" @onClick={{fn @radio.start id}}>Play</Button>
+              <Button class="play" @variant="bare" @onClick={{fn @radio.playNow id}}>Play</Button>
             {{/if}}
             <SongActions @id={{id}} />
           </span>

@@ -93,7 +93,7 @@ export class SearchResults extends Component {
   };
 
   play = (found: Found) => {
-    if (found.kind === "track") this.radio.start(found.id);
+    if (found.kind === "track") this.radio.playNow(found.id);
     else if (found.kind === "artist") this.radio.playList(uploadsOf(found.channelId));
     else this.radio.playList(found.id);
   };
@@ -202,7 +202,7 @@ export class SearchResults extends Component {
                           <Button
                             class="play"
                             @variant="bare"
-                            @onClick={{fn this.radio.start id}}
+                            @onClick={{fn this.radio.playNow id}}
                           >Play</Button>
                         {{/if}}
                         <SongActions @id={{id}} />

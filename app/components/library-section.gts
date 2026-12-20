@@ -116,7 +116,7 @@ export class LibrarySection extends Component<{ Args: { section: Section } }> {
                       <Button
                         class="play"
                         @variant="bare"
-                        @onClick={{fn this.radio.start song.id}}
+                        @onClick={{fn this.radio.playNow song.id}}
                       >Play</Button>
                     {{/if}}
                     <SongActions @id={{song.id}} />

@@ -99,6 +99,11 @@ export class SongMenu extends Component<Signature> {
         <MoreIcon aria-hidden="true" />
       </Button>
       <m.Content as |items|>
+        <items.Item @onSelect={{fn this.radio.playNow @id}} data-test-menu-play>Play</items.Item>
+        <items.Item @onSelect={{fn this.radio.start @id}} data-test-start-radio>
+          Start radio
+        </items.Item>
+        <items.Separator />
         {{#if this.account.configured}}
           <items.Item @onSelect={{fn this.rate "like"}}>
             {{if (eq this.rating "like") "Remove thumbs up" "Thumbs up"}}
@@ -111,9 +116,6 @@ export class SongMenu extends Component<Signature> {
           {{if this.flagged "Remove the suspected AI flag" "Flag as suspected AI"}}
         </items.Item>
         <items.Separator />
-        <items.Item @onSelect={{fn this.radio.start @id}} data-test-start-radio>
-          Start radio
-        </items.Item>
         {{#if this.account.configured}}
           <items.Item @onSelect={{this.addToPlaylist}} data-test-add-to-playlist>
             Add to playlist…

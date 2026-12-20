@@ -69,10 +69,11 @@ On a computer, you can drag a box by its title to move it. You can drag the line
 
 ## If a song sounds like AI
 
-Each song in a list has a "Play" button and a ⋮ menu. The menu has:
+Each song in a list has a "Play" button and a ⋮ menu. "Play" plays the song now, and then the songs in Up next go on. The menu has:
 
+- "Play", and "Start radio": a new radio of songs like this one, in place of Up next.
 - Thumbs up, thumbs down, and "Flag as suspected AI". The flag is a note for you: the song still plays.
-- "Start radio", "Add to playlist…", "Go to album" and "Go to artist". "Go to" opens the album or the artist in a box of this app.
+- "Add to playlist…", "Go to album" and "Go to artist". "Go to" opens the album or the artist in a box of this app.
 - "On YouTube Music": open the song, go to the album or the artist there, or copy the link.
 - "On YouTube": open the video, or copy the link.
 

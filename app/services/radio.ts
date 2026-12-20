@@ -275,6 +275,31 @@ export default class RadioService extends Service {
   };
 
   /**
+   * Plays a song now, and then the queue goes on. A song that is already next in the queue
+   * plays from there. With nothing playing, a radio starts from it, so the music goes on.
+   */
+  playNow = (id: string) => {
+    if (!this.player || this.queue.length === 0) {
+      this.start(id);
+
+      return;
+    }
+
+    const at = this.queue.indexOf(id, this.index + 1);
+
+    if (at >= 0) {
+      this.playAt(at);
+
+      return;
+    }
+
+    const next = this.index + 1;
+
+    this.queue = this.queue.slice(0, next).concat([id], this.queue.slice(next));
+    this.playAt(next);
+  };
+
+  /**
    * Puts another video in the place of the one that plays, at the same time.
    * For the Song and Video versions of one song.
    */
