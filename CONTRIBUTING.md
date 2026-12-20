@@ -1,0 +1,60 @@
+# Contributing
+
+## Run it
+
+```sh
+pnpm install
+pnpm start
+```
+
+Open the URL that Vite prints.
+
+The app gets the Zoundhub list through the Vite server (`/zoundhub`), because zoundhub.com does not allow calls from other sites. Use `pnpm start` or `pnpm build && pnpm preview`. A static host must proxy `/zoundhub/*` to `https://zoundhub.com/*`.
+
+## Check your work
+
+1. `pnpm lint`
+2. `pnpm test`
+3. `pnpm build`
+
+[AGENTS.md](AGENTS.md) has the scripts, the project layout and the conventions.
+
+## Dislikes on YouTube
+
+Dislikes need an OAuth client of your own. The sign-in runs in the browser, with Google Identity Services, so the app needs no server for it. This takes about 10 minutes, once.
+
+1. Open https://console.cloud.google.com/ and make a project.
+2. In "APIs & Services", enable "YouTube Data API v3".
+3. In "OAuth consent screen", choose "External", and add your Google account as a test user.
+4. In "Credentials", make an "OAuth client ID" of type "Web application".
+5. Add `http://localhost:4200` (or the port that you use) to "Authorized JavaScript origins". Add the address of each host that serves the app too.
+6. Put the client ID in `.env.local`:
+
+   ```sh
+   VITE_GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+   ```
+
+7. Restart `pnpm start`, then click "Sign in".
+
+The client ID is not a secret. It goes into the build.
+
+Each dislike costs 50 of the 10,000 quota units that the project gets each day, so about 200 dislikes a day. The sign-in lasts about an hour. Skipped songs wait in the list as "Not sent" until you sign in again.
+
+## How it decides
+
+- The player is the YouTube IFrame embed, with a YouTube mix (`list=RDAMVM<id>`) of the song that you start from. At the end of a mix, a new mix starts from the last song that played.
+- Each song in the mix is looked up with YouTube's oEmbed endpoint for its title and channel.
+- The channel name (without " - Topic" or "VEVO") or the part of the title before " - " must equal an artist name on the list. Case and spaces do not count.
+- The default skips artists that Zoundhub rates 4 or 5, which Zoundhub calls "AI flagged". The setting is in the URL (`?minRating=3`).
+- Undo takes the dislike back and stops the skips for that artist.
+- The skipped songs, the Undo list and the tile layout are in `localStorage`.
+
+## Layout
+
+- On a wide screen, the tiles are an nvp.ui `TileTree`. The layout is saved under `radio-filter/layout`.
+- On a narrow screen, the tiles stack in one column.
+- The tiles move their content in the page, and an iframe that moves loads again. So the YouTube player is outside the tiles, and CSS anchor positioning puts it over the screen of the Now playing tile (`anchor-name: --radio-screen`).
+
+## Screenshots
+
+The screenshots in `docs/screenshots` come from the real app at 1440 × 900 and 390 × 844, in light mode.
