@@ -3,7 +3,8 @@ import { service } from "@ember/service";
 
 import { Badge } from "nvp.ui/badge";
 import { Button } from "nvp.ui/button";
-import { getPromiseState } from "reactiveweb/get-promise-state";
+
+import { aiLabel } from "#utils/zoundhub.ts";
 
 import type BlocklistService from "#services/blocklist.ts";
 import type { Found } from "#utils/google.ts";
@@ -32,14 +33,14 @@ export class FoundRow extends Component<Signature> {
   /**
    * An artist is on the list by the name of its channel, and an album by the channel of its artist.
    */
+  /**
+   * An artist is on the list by the name of its channel, and an album by the channel of its artist.
+   */
   get listed() {
     const { found } = this.args;
     const name = found.kind === "artist" ? found.title : found.channel;
 
-    /**
-     * The loaded list, not `listedArtist`: a new promise for each render would render again without end.
-     */
-    return getPromiseState(this.blocklist.list).resolved?.index.find({ author: name, title: "" });
+    return this.blocklist.find({ author: name, title: "" });
   }
 
   get blocked() {
@@ -61,10 +62,11 @@ export class FoundRow extends Component<Signature> {
         </span>
       </span>
       {{#if this.blocked}}
-        <Badge @variant="danger" class="badge" data-test-blocked>Zoundhub rating
-          {{this.listed.rating}}</Badge>
+        <Badge @variant="danger" class="badge" data-test-blocked>{{aiLabel
+            this.listed.rating
+          }}</Badge>
       {{else if this.listed}}
-        <Badge class="badge">Zoundhub rating {{this.listed.rating}}</Badge>
+        <Badge class="badge">{{aiLabel this.listed.rating}}</Badge>
       {{/if}}
       <Button class="play" @variant="bare" @onClick={{@onPlay}}>Play</Button>
     </div>

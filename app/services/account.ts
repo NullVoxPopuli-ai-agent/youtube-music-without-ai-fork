@@ -15,8 +15,11 @@ import {
   type Rating,
   search,
   type SearchKind,
+  searchMusic,
+  type SearchResults,
   SignInRequired,
   type TokenResponse,
+  topMusic,
   YOUTUBE_SCOPE,
 } from "#utils/google.ts";
 
@@ -126,8 +129,16 @@ export default class AccountService extends Service {
     await this.signingIn;
   }
 
-  async search(query: string, kinds: SearchKind[]): Promise<Found[]> {
+  async search(query: string, kinds: SearchKind[]): Promise<SearchResults> {
     return this.#withToken((token) => search(token, query, kinds));
+  }
+
+  async searchMusic(query: string): Promise<Found[]> {
+    return this.#withToken((token) => searchMusic(token, query));
+  }
+
+  async topMusic(regionCode: string): Promise<Found[]> {
+    return this.#withToken((token) => topMusic(token, regionCode));
   }
 
   async likedSongs(): Promise<Found[]> {

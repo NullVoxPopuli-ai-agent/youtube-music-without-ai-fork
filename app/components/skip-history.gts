@@ -5,6 +5,7 @@ import { Badge } from "nvp.ui/badge";
 import { Button } from "nvp.ui/button";
 
 import { SongActions } from "#components/song-actions.gts";
+import { aiLabel } from "#utils/zoundhub.ts";
 
 import type SkipsService from "#services/skips.ts";
 
@@ -37,8 +38,8 @@ export class SkipHistory extends Component {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    {{entry.artist.name}}</a>, rating
-                  {{entry.artist.rating}}
+                    {{entry.artist.name}}</a>,
+                  {{aiLabel entry.artist.rating}}
                 </span>
               </span>
               {{#if entry.undone}}

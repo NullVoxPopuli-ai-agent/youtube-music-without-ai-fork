@@ -2,14 +2,7 @@ import Component from "@glimmer/component";
 import { tracked } from "@glimmer/tracking";
 import { service } from "@ember/service";
 
-import { modifier } from "ember-modifier";
-
 import type RadioService from "#services/radio.ts";
-
-/**
- * The IFrame API has no event for the time, so the bar reads it this often.
- */
-const READ_EVERY_MS = 250;
 
 function clock(seconds: number) {
   const whole = Math.max(0, Math.floor(seconds));
@@ -25,45 +18,32 @@ function clock(seconds: number) {
 export class Scrubber extends Component {
   @service declare radio: RadioService;
 
-  @tracked time = 0;
-  @tracked duration = 0;
-
   /**
    * While the user drags, the bar shows the drag, not the player.
    */
-  @tracked dragging = false;
+  @tracked dragged: number | undefined;
 
-  read = modifier(() => {
-    const timer = setInterval(() => {
-      const player = this.radio.player;
+  get time() {
+    return this.dragged ?? this.radio.time;
+  }
 
-      if (!player || this.dragging) return;
-
-      const time = player.getCurrentTime();
-      const duration = player.getDuration();
-
-      if (Math.floor(time) !== Math.floor(this.time)) this.time = time;
-      if (duration !== this.duration) this.duration = duration;
-    }, READ_EVERY_MS);
-
-    return () => clearInterval(timer);
-  });
+  get duration() {
+    return this.radio.duration;
+  }
 
   drag = (event: Event) => {
-    this.dragging = true;
-    this.time = Number((event.target as HTMLInputElement).value);
+    this.dragged = Number((event.target as HTMLInputElement).value);
   };
 
   seek = (event: Event) => {
     const time = Number((event.target as HTMLInputElement).value);
 
-    this.time = time;
-    this.dragging = false;
+    this.dragged = undefined;
     this.radio.seek(time);
   };
 
   <template>
-    <div class="scrubber" {{this.read}} data-test-scrubber>
+    <div class="scrubber" data-test-scrubber>
       <input
         type="range"
         min="0"

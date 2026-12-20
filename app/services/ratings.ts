@@ -18,47 +18,23 @@ export default class RatingsService extends Service {
   #known = trackedMap<string, Rating>(readStored<[string, Rating][]>(STORAGE_KEY) ?? []);
 
   /**
-   * One read for each song and token, because a new sign-in can be another account.
-   */
-  #reads = new Map<string, Promise<Rating>>();
-
-  /**
-   * The rating that this browser knows, with no call to YouTube.
-   * For lists, where a call for each song costs too much quota.
+   * The rating that this browser knows. Lists and the Now playing buttons read this.
    */
   known(id: string): Rating | undefined {
     return this.#known.get(id);
   }
 
   /**
-   * The rating of a song, or `undefined` until YouTube tells it.
-   * Without a sign-in, YouTube cannot tell it.
+   * Asks YouTube for the rating of a song, for example when it starts to play.
+   * It costs 1 quota unit, so lists do not call it. Without a sign-in, it does nothing.
    */
-  ratingOf(id: string): Rating | undefined {
-    const known = this.#known.get(id);
+  refresh = async (id: string) => {
+    if (!this.account.signedIn) return;
 
-    if (known) return known;
+    const rating = await this.account.ratingOf(id);
 
-    const token = this.account.token;
-
-    if (token) {
-      const key = `${token}:${id}`;
-
-      if (!this.#reads.has(key)) {
-        const read = this.account.ratingOf(id);
-
-        this.#reads.set(key, read);
-        read.then(
-          (rating) => {
-            if (!this.#known.has(id)) this.#set(id, rating);
-          },
-          () => this.#reads.delete(key),
-        );
-      }
-    }
-
-    return undefined;
-  }
+    this.#set(id, rating);
+  };
 
   /**
    * Call it from a click: without a sign-in, it opens Google's sign-in window first.

@@ -51,7 +51,21 @@ export default class BlocklistService extends Service {
    * The copy in this repository first, so the radio works on any host and without zoundhub.com.
    * `checkForUpdate` replaces it when zoundhub.com has a newer list.
    */
-  @tracked list: Promise<LoadedList> = this.#loadBundled();
+  @tracked list: Promise<LoadedList> = this.#use(this.#loadBundled());
+
+  /**
+   * The list in use, once it loaded. Lookups read it with no promise.
+   */
+  @tracked loaded: LoadedList | undefined;
+
+  #use(list: Promise<LoadedList>): Promise<LoadedList> {
+    void list.then(
+      (value) => (this.loaded = value),
+      () => undefined,
+    );
+
+    return list;
+  }
 
   /**
    * - `current`: the list in use is the newest
@@ -95,7 +109,7 @@ export default class BlocklistService extends Service {
 
     if (updated <= bundled.updated) return "current";
 
-    this.list = Promise.resolve(loaded(data.artists, updated, etag ?? undefined));
+    this.list = this.#use(Promise.resolve(loaded(data.artists, updated, etag ?? undefined)));
 
     return "updated";
   }
@@ -113,7 +127,16 @@ export default class BlocklistService extends Service {
   }
 
   /**
+   * The artist of a video, if the loaded list has it, at any rating.
+   * Before the list loads, no artist is listed.
+   */
+  find(video: { author: string; title: string }): ZoundhubArtist | undefined {
+    return this.loaded?.index.find(video);
+  }
+
+  /**
    * The artist of a video, if the Zoundhub list has it, at any rating.
+   * Waits for the list, for the check before a song plays.
    */
   async listedArtist(video: {
     author: string;

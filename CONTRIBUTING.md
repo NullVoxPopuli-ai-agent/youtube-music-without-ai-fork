@@ -52,10 +52,11 @@ Each like or dislike costs 50 of the 10,000 quota units that the project gets ea
 
 Search and the library also use the YouTube Data API, with the same sign-in:
 
-- One search is one `search.list` call for all the checked kinds, so it costs 100 units, about 100 searches a day. A search runs only on submit, not when a checkbox changes.
-- Artists are channels. Albums are playlists, and a playlist whose id starts with `OLAK5uy_` is one that YouTube made for an album.
+- Search is music only. Songs are videos in YouTube's Music category (`videoCategoryId=10`), one `search.list` call of 100 units. Artists are the channels of those songs, at no extra cost. Albums are a second call of 100 units, only when Albums is checked, and keep only the playlists that YouTube made for albums (`OLAK5uy_`). A search runs only on submit, not when a checkbox changes.
+- Song and Video: a song on an artist's " - Topic" channel is the audio-only version. The Data API does not link the two versions, so the switch searches once (100 units) and keeps the pair in `localStorage`.
+- Home's "Top music videos" is the `mostPopular` chart of the Music category for the browser's country: 1 unit, on click.
 - "Play" on an artist plays the `UULF` playlist of its channel: the long videos, without Shorts, which the embedded player does not play. YouTube does not document the `UULF` prefix.
-- The library reads the playlists, the liked videos (`myRating=like`) and the subscriptions of the account: 1 unit each, only when the user clicks "Show my library" or "Reload". Lists show only the ratings that this browser knows, with no call. A token lasts about an hour, and music plays without one. After the hour, the next click that needs YouTube gets a new token first. Google does not ask again for consent, so its window opens and closes.
+- The library is three tiles. Each one loads when it opens, or after a sign-in: the playlists (1 unit), the liked videos in the Music category (1 unit), and the subscriptions whose channel topics are music (2 units). Lists show only the ratings that this browser knows, with no call. A token lasts about an hour, and music plays without one. After the hour, the next click that needs YouTube gets a new token first. Google does not ask again for consent, so its window opens and closes.
 
 ## Deploy
 
@@ -73,6 +74,15 @@ Set these once, in the GitHub settings of the repository, under "Secrets and var
 
 To try the Pages build on your computer: `pnpm build && pnpm wrangler pages dev dist`, then open `http://localhost:8788`. The YouTube player does not play on `127.0.0.1`.
 
+## The queue
+
+The app keeps its own queue, and gives the visible player one song at a time (`loadVideoById`). A second, hidden player (`app/utils/list-reader.ts`) reads the songs of mixes, albums and playlists, and never plays.
+
+- A radio from a song plays that song first, then YouTube's mix for it (`RDAMVM<id>`). YouTube's mix of a song does not start with that song.
+- Before a song loads, the radio looks up its title and channel with oEmbed, and skips it if the artist is blocked. A row of blocked songs goes by without any of them loading.
+- Lookups run a few at a time, the next songs first.
+- Everything starts from a click or a player event. No template, getter or modifier starts a fetch or a timer. The time display follows a timer that the "playing" event starts.
+
 ## How it decides
 
 - The player is the YouTube IFrame embed, with a YouTube mix (`list=RDAMVM<id>`) of the song that you start from. At the end of a mix, a new mix starts from the last song that played.
@@ -82,7 +92,7 @@ To try the Pages build on your computer: `pnpm build && pnpm wrangler pages dev 
 - The radio also skips songs that the user gave a thumbs down. This browser keeps those ratings, so the radio skips them after a reload too.
 - A "suspected AI" flag changes nothing in the radio. It is a note in the lists.
 - Undo stops the skips for that artist, and takes back a thumbs down of that song.
-- The skipped songs, the ratings, the flags, the Undo list, the shown tiles and the tile layout are in `localStorage`.
+- The skipped songs, the history of played songs, the ratings, the flags, the Song/Video pairs, the Undo list, the shown tiles and the tile layout are in `localStorage`.
 
 ## Colors
 
@@ -90,8 +100,8 @@ To try the Pages build on your computer: `pnpm build && pnpm wrangler pages dev 
 
 ## Layout
 
-- On a wide screen, the tiles are an nvp.ui `TileTree`. The layout is saved under `radio-filter/layout-2`.
-- Search, Library, Skipped songs, Stats and Settings are hidden on the first visit. A search or a toggle in the header shows them.
+- On a wide screen, the tiles are an nvp.ui `TileTree`. Each set of shown tiles saves its own layout, under `radio-filter/layout-4:<tiles>`.
+- Now playing always shows. Home and Up next show on the first visit. The header shows and hides every other tile, and a search opens the Search tile.
 - On a narrow screen, the tiles stack in one column.
 - The player box takes the shape of the video, so a vertical video gets a tall box, up to 60% of the screen height. The shape comes from the `oar2.jpg` thumbnail ("original aspect ratio"), because the IFrame API and oEmbed do not give it. YouTube does not document that thumbnail. Without it, the box is 16:9.
 - The tiles move their content in the page, and an iframe that moves loads again. So the YouTube player is outside the tiles, and CSS anchor positioning puts it over the screen of the Now playing tile (`anchor-name: --radio-screen`).

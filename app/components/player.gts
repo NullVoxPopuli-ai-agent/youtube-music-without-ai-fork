@@ -2,49 +2,20 @@ import Component from "@glimmer/component";
 import { service } from "@ember/service";
 
 import { modifier } from "ember-modifier";
-import { ToggleButton } from "nvp.ui/toggle-button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { loadYouTubeApi } from "#utils/youtube.ts";
-import FlaggedIcon from "~icons/material-symbols/flag";
-import FlagIcon from "~icons/material-symbols/flag-outline";
 
-import type FlagsService from "#services/flags.ts";
 import type RadioService from "#services/radio.ts";
 
 interface Signature {
   Element: HTMLDivElement;
-  Args: {
-    /**
-     * The first playlist: a radio mix, an album or a playlist.
-     * Later lists go through the radio service, to the same player.
-     */
-    list: string;
-  };
 }
 
 class YouTubeMix extends Component<Signature> {
   @service declare radio: RadioService;
-  @service declare flags: FlagsService;
-
-  get flagged() {
-    const id = this.radio.current;
-
-    return id ? this.flags.has(id) : false;
-  }
-
-  toggleFlag = () => {
-    const id = this.radio.current;
-
-    if (id) this.flags.toggle(id);
-  };
 
   api = loadYouTubeApi();
-
-  /**
-   * Read once: a new list loads into this player, not into a new player.
-   */
-  list = this.args.list;
 
   get error() {
     const { error } = getPromiseState(this.api);
@@ -69,9 +40,10 @@ class YouTubeMix extends Component<Signature> {
       player = new YT.Player(target, {
         width: "100%",
         height: "100%",
+        /**
+         * No list here: when the player is ready, the radio loads what the URL says.
+         */
         playerVars: {
-          listType: "playlist",
-          list: this.list,
           autoplay: 1,
           playsinline: 1,
           rel: 0,
@@ -92,32 +64,35 @@ class YouTubeMix extends Component<Signature> {
     };
   });
 
+  /**
+   * The hidden player for `ListReader`. The YouTube API replaces its element too.
+   */
+  mountReader = modifier((container: HTMLElement) => {
+    const target = document.createElement("div");
+    let remove: (() => void) | undefined;
+    let destroyed = false;
+
+    container.append(target);
+
+    void this.api.then((YT) => {
+      if (!destroyed) remove = this.radio.reader.mount(target, YT);
+    });
+
+    return () => {
+      destroyed = true;
+      remove?.();
+      container.replaceChildren();
+    };
+  });
+
   <template>
     {{#if this.error}}
       <p class="player error" role="alert">{{this.error}}</p>
     {{else}}
       <div class="player" data-test-player ...attributes>
         <div class="frame" {{this.mount}}></div>
-        {{#if this.radio.current}}
-          {{! In the layer of the player, over its top right corner, so it takes no room from the song. }}
-          <ToggleButton
-            class="ai-flag"
-            @variant="bare"
-            @pressed={{this.flagged}}
-            @onClick={{this.toggleFlag}}
-            @tooltip={{if this.flagged "Remove the suspected AI flag" "Flag as suspected AI"}}
-            data-flagged={{if this.flagged "flagged"}}
-            data-test-now-flag
-          >
-            {{#if this.flagged}}
-              <FlaggedIcon aria-hidden="true" />
-              Suspected AI
-            {{else}}
-              <FlagIcon aria-hidden="true" />
-              AI?
-            {{/if}}
-          </ToggleButton>
-        {{/if}}
+        {{! A hidden player that reads the songs of mixes, albums and playlists. It never plays. }}
+        <div class="reader" aria-hidden="true" {{this.mountReader}}></div>
       </div>
     {{/if}}
 
@@ -142,6 +117,18 @@ class YouTubeMix extends Component<Signature> {
         background: black;
       }
 
+      /**
+       * Out of sight and out of the way, but still loaded: a hidden iframe can stop loading.
+       */
+      .reader {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        opacity: 0;
+        pointer-events: none;
+      }
+
       .frame {
         inline-size: 100%;
         block-size: 100%;
@@ -150,27 +137,6 @@ class YouTubeMix extends Component<Signature> {
       .frame > :global(iframe) {
         display: block;
         border: 0;
-      }
-
-      .ai-flag {
-        position: absolute;
-        top: var(--padding-2);
-        right: var(--padding-2);
-        min-block-size: 0;
-        padding: 0 var(--padding-2);
-        font-size: 0.8125rem;
-        line-height: 1.5rem;
-        background: color-mix(in oklab, var(--window-background) 85%, transparent);
-      }
-
-      .ai-flag :global(svg) {
-        inline-size: 1rem;
-        block-size: 1rem;
-      }
-
-      .ai-flag[data-flagged] {
-        background: color-mix(in oklab, var(--window-background), var(--color-secondary) 25%);
-        color: var(--color-secondary);
       }
 
       .error {
@@ -192,8 +158,8 @@ export class Player extends Component {
   @service declare radio: RadioService;
 
   <template>
-    {{#if this.radio.list}}
-      <YouTubeMix @list={{this.radio.list}} />
+    {{#if (or this.radio.list this.radio.seed)}}
+      <YouTubeMix />
     {{/if}}
   </template>
 }

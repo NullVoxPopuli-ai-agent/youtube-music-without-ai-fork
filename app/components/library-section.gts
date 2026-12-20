@@ -11,8 +11,15 @@ import { uploadsOf } from "#utils/google.ts";
 
 import type AccountService from "#services/account.ts";
 import type LibraryService from "#services/library.ts";
+import type { LibrarySection as Section } from "#services/library.ts";
 import type RadioService from "#services/radio.ts";
 import type { Found, Playlist } from "#utils/google.ts";
+
+const NAMES: Record<Section, string> = {
+  playlists: "your playlists",
+  liked: "your liked songs",
+  artists: "the artists that you follow",
+};
 
 /**
  * A playlist of the account, in the shape of a search result.
@@ -24,30 +31,55 @@ function foundOf(playlist: Playlist): Found {
     title: playlist.title,
     channel: `${playlist.count} songs`,
     channelId: "",
-    thumbnail: undefined,
+    thumbnail: playlist.thumbnail,
   };
 }
 
 /**
- * The Library tile: the playlists, liked songs and followed artists of the account.
+ * One tile of the library: playlists, liked songs, or followed artists.
  */
-export class LibraryView extends Component {
+export class LibrarySection extends Component<{ Args: { section: Section } }> {
   @service declare account: AccountService;
   @service declare library: LibraryService;
   @service declare radio: RadioService;
 
+  /**
+   * Playlists and songs are different lists, so each section reads its own promise.
+   */
   get state() {
-    const { loaded } = this.library;
+    const { section } = this.args;
+    const { playlists, liked, artists } = this.library;
 
-    return loaded ? getPromiseState(loaded) : undefined;
+    if (section === "playlists") return playlists ? getPromiseState(playlists) : undefined;
+
+    const promise = section === "liked" ? liked : artists;
+
+    return promise ? getPromiseState(promise) : undefined;
   }
 
   get error() {
     const error = this.state?.error;
 
     return error
-      ? ((error.original as Error | undefined)?.message ?? "The library did not load.")
+      ? ((error.original as Error | undefined)?.message ?? "YouTube did not answer.")
       : undefined;
+  }
+
+  get name() {
+    return NAMES[this.args.section];
+  }
+
+  get playlists(): Found[] {
+    return ((this.library.playlists && getPromiseState(this.library.playlists).resolved) ?? []).map(
+      foundOf,
+    );
+  }
+
+  get found(): Found[] {
+    const { section } = this.args;
+    const promise = section === "liked" ? this.library.liked : this.library.artists;
+
+    return (promise && getPromiseState(promise).resolved) ?? [];
   }
 
   get noAccount() {
@@ -58,32 +90,19 @@ export class LibraryView extends Component {
   playArtist = (found: Found) => this.radio.playList(uploadsOf(found.channelId));
 
   <template>
-    <div class="library" data-test-library>
+    <div class="section" data-test-library={{@section}}>
       {{#if this.state.isLoading}}
-        <p class="note">Loading your library…</p>
+        <p class="note">Loading {{this.name}}…</p>
       {{else if this.state.resolved}}
-        <div class="bar">
-          <Button @variant="bare" @onClick={{this.library.load}}>Reload</Button>
-        </div>
-
-        <section class="group" data-test-library-group="playlists">
-          <h3>Playlists</h3>
-          <ul class="list">
-            {{#each this.state.resolved.playlists key="id" as |playlist|}}
-              <li><FoundRow
-                  @found={{foundOf playlist}}
-                  @onPlay={{fn this.playList playlist.id}}
-                /></li>
+        <ul class="list">
+          {{#if (eq @section "playlists")}}
+            {{#each this.playlists key="id" as |playlist|}}
+              <li><FoundRow @found={{playlist}} @onPlay={{fn this.playList playlist.id}} /></li>
             {{else}}
               <li class="note">No playlists.</li>
             {{/each}}
-          </ul>
-        </section>
-
-        <section class="group" data-test-library-group="liked">
-          <h3>Liked songs</h3>
-          <ul class="list">
-            {{#each this.state.resolved.liked key="id" as |song|}}
+          {{else if (eq @section "liked")}}
+            {{#each this.found key="id" as |song|}}
               <li>
                 <SongRow @id={{song.id}} as |skipped|>
                   <span class="controls">
@@ -103,60 +122,46 @@ export class LibraryView extends Component {
             {{else}}
               <li class="note">No liked songs.</li>
             {{/each}}
-          </ul>
-        </section>
-
-        <section class="group" data-test-library-group="artists">
-          <h3>Artists that you follow</h3>
-          <ul class="list">
-            {{#each this.state.resolved.artists key="id" as |artist|}}
+          {{else}}
+            {{#each this.found key="id" as |artist|}}
               <li><FoundRow @found={{artist}} @onPlay={{fn this.playArtist artist}} /></li>
             {{else}}
               <li class="note">No artists.</li>
             {{/each}}
-          </ul>
-        </section>
+          {{/if}}
+        </ul>
       {{else}}
         {{#if this.error}}
           <p class="error" role="alert">{{this.error}}</p>
         {{/if}}
-        <p class="note">Your playlists, liked songs and the artists that you follow on YouTube.</p>
+        <p class="note">Sign in with Google to see {{this.name}}.</p>
         <Button
           @variant="primary"
           @disabled={{this.noAccount}}
-          @onClick={{this.library.load}}
-          data-test-load-library
-        >
-          Show my library
-        </Button>
+          @onClick={{fn this.library.signInAndLoad @section}}
+          data-test-library-sign-in
+        >Sign in</Button>
       {{/if}}
     </div>
 
     <style scoped>
-      .library {
+      .section {
         display: grid;
         gap: var(--gap-2);
         justify-items: start;
       }
 
-      .library > * {
+      .section > * {
         justify-self: stretch;
       }
 
-      .library > :global(button) {
+      .section > :global(button) {
         justify-self: start;
       }
 
-      .bar {
-        display: flex;
-        justify-content: end;
-      }
-
-      .group h3 {
-        margin: 0 0 var(--gap-1);
-        font-size: 0.875rem;
-      }
-
+      /**
+       * Out to the edges of the tile, as the Up next list.
+       */
       .list {
         margin: 0 calc(-1 * var(--padding-3));
         padding: 0;

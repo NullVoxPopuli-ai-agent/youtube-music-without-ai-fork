@@ -11,6 +11,7 @@ import MoreIcon from "~icons/material-symbols/more-vert";
 import type AccountService from "#services/account.ts";
 import type FlagsService from "#services/flags.ts";
 import type PlaylistsService from "#services/playlists.ts";
+import type RadioService from "#services/radio.ts";
 import type RatingsService from "#services/ratings.ts";
 import type { Rating } from "#utils/google.ts";
 
@@ -28,8 +29,14 @@ export class SongMenu extends Component<Signature> {
   @service declare flags: FlagsService;
   @service declare playlists: PlaylistsService;
   @service declare ratings: RatingsService;
+  @service declare radio: RadioService;
 
   @tracked action: Promise<unknown> | undefined;
+
+  /**
+   * The link that the last Copy put on the clipboard, for the "Copied" note.
+   */
+  @tracked copied: "music" | "youtube" | undefined;
 
   get rating() {
     return this.ratings.known(this.args.id);
@@ -50,6 +57,22 @@ export class SongMenu extends Component<Signature> {
   };
 
   toggleFlag = () => this.flags.toggle(this.args.id);
+
+  /**
+   * The share links, as the share buttons of YouTube Music and YouTube make them.
+   */
+  copy = (site: "music" | "youtube") => {
+    const url =
+      site === "music"
+        ? `https://music.youtube.com/watch?v=${this.args.id}`
+        : `https://youtu.be/${this.args.id}`;
+
+    this.action = navigator.clipboard.writeText(url).then(() => this.#copied(site));
+  };
+
+  #copied(site: "music" | "youtube") {
+    this.copied = site;
+  }
 
   addToPlaylist = () => {
     this.action = this.playlists.pick(this.args.id);
@@ -80,6 +103,9 @@ export class SongMenu extends Component<Signature> {
           {{if this.flagged "Remove the suspected AI flag" "Flag as suspected AI"}}
         </items.Item>
         <items.Separator />
+        <items.Item @onSelect={{fn this.radio.start @id}} data-test-start-radio>
+          Start radio
+        </items.Item>
         {{#if this.account.configured}}
           <items.Item @onSelect={{this.addToPlaylist}} data-test-add-to-playlist>
             Add to playlist…
@@ -87,6 +113,13 @@ export class SongMenu extends Component<Signature> {
         {{/if}}
         <items.Item disabled aria-disabled="true" title="YouTube's public API cannot do this">
           Save to library (not available)
+        </items.Item>
+        <items.Separator />
+        <items.Item @onSelect={{fn this.copy "music"}} data-test-copy="music">
+          Copy YouTube Music link
+        </items.Item>
+        <items.Item @onSelect={{fn this.copy "youtube"}} data-test-copy="youtube">
+          Copy YouTube link
         </items.Item>
         <items.LinkItem
           @href="https://music.youtube.com/watch?v={{@id}}"
@@ -97,12 +130,19 @@ export class SongMenu extends Component<Signature> {
     </Menu>
     {{#if this.error}}
       <span class="error" role="alert">{{this.error}}</span>
+    {{else if this.copied}}
+      <span class="note" role="status" data-test-copied>Link copied</span>
     {{/if}}
 
     <style scoped>
       .trigger :global(svg) {
         inline-size: 1.25rem;
         block-size: 1.25rem;
+      }
+
+      .note {
+        font-size: 0.75rem;
+        color: color-mix(in oklab, var(--color-text) 65%, transparent);
       }
 
       .error {

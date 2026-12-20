@@ -5,28 +5,42 @@ import { service } from "@ember/service";
 import { InlineConfirmButton } from "nvp.ui/inline-confirm-button";
 import { Tile, TileTree } from "nvp.ui/tile-tree";
 
-import { LibraryView } from "#components/library-view.gts";
+import { Home } from "#components/home.gts";
+import { LibrarySection } from "#components/library-section.gts";
 import { ListSettings } from "#components/list-settings.gts";
 import { NowPlaying } from "#components/now-playing.gts";
+import { PlayHistory } from "#components/play-history.gts";
 import { SearchResults } from "#components/search-results.gts";
 import { SkipHistory } from "#components/skip-history.gts";
-import { StartForm } from "#components/start-form.gts";
 import { Stats } from "#components/stats.gts";
 import { UpNext } from "#components/up-next.gts";
 import { OPTIONAL_TILES, type OptionalTile } from "#services/tiles.ts";
 import { MediaQuery } from "#utils/media-query.ts";
 
 import type { TOC } from "@ember/component/template-only";
+import type HistoryService from "#services/history.ts";
 import type SkipsService from "#services/skips.ts";
 import type TilesService from "#services/tiles.ts";
 
-/**
- * The tiles that always show, first, because the saved layout knows each tile
- * by its index in the list. The optional tiles come after them, in `OPTIONAL_TILES` order.
- */
-const ALWAYS = ["now-playing", "up-next", "start"] as const;
+type Pane = "now-playing" | OptionalTile;
 
-type Pane = (typeof ALWAYS)[number] | OptionalTile;
+const TITLES: Record<OptionalTile, string> = {
+  search: "Search",
+  home: "Home",
+  "up-next": "Up next",
+  playlists: "Playlists",
+  liked: "Liked songs",
+  artists: "Artists",
+  history: "History",
+  skipped: "Skipped songs",
+  stats: "Stats",
+  "block-list": "Settings",
+};
+
+/**
+ * The tiles in the middle column. The others go in a column on the right.
+ */
+const MIDDLE: readonly OptionalTile[] = ["home", "up-next"];
 
 type Layout =
   | number
@@ -38,84 +52,73 @@ type Layout =
     };
 
 /**
- * Now playing on the left, Start a radio over Up next in the middle,
- * and the optional tiles stacked in a column on the right.
- * The numbers are indexes in the list of tiles: the optional tiles start at 3.
+ * Tiles stacked from top to bottom, each with the same height.
  */
-function defaultLayoutFor(optional: number): Layout {
-  const middle: Layout = { orientation: "vertical", sizes: [12, 88], first: 2, second: 1 };
-  let right: Layout | undefined;
+function column(indexes: number[]): Layout | undefined {
+  let layout: Layout | undefined;
 
-  for (let index = optional - 1; index >= 0; index--) {
-    const tile = ALWAYS.length + index;
+  for (let at = indexes.length - 1; at >= 0; at--) {
+    const index = indexes[at] as number;
+    const share = 100 / (indexes.length - at);
 
-    right = right
-      ? {
-          orientation: "vertical",
-          sizes: [100 / (optional - index), 100 - 100 / (optional - index)],
-          first: tile,
-          second: right,
-        }
-      : tile;
+    layout = layout
+      ? { orientation: "vertical", sizes: [share, 100 - share], first: index, second: layout }
+      : index;
   }
 
-  return {
-    orientation: "horizontal",
-    sizes: right ? [32, 68] : [40, 60],
-    first: 0,
-    second: right
-      ? { orientation: "horizontal", sizes: [55, 45], first: middle, second: right }
-      : middle,
-  };
+  return layout;
 }
 
 /**
- * On a narrow screen, the tiles stack in this order.
+ * Now playing on the left, Home over Up next in the middle, and the other tiles on the right.
+ * The numbers are indexes in the list of tiles.
  */
-const STACK: readonly Pane[] = [
-  "search",
-  "now-playing",
-  "start",
-  "up-next",
-  "library",
-  "skipped",
-  "stats",
-  "block-list",
-];
+function defaultLayoutFor(panes: readonly Pane[]): Layout {
+  const middle: number[] = [];
+  const right: number[] = [];
+
+  panes.forEach((pane, index) => {
+    if (pane === "now-playing") return;
+
+    (MIDDLE.includes(pane) ? middle : right).push(index);
+  });
+
+  const columns = [column([0]), column(middle), column(right)].filter(
+    (layout): layout is Layout => layout !== undefined,
+  );
+  const widths = { 1: [100], 2: [40, 60], 3: [32, 38, 30] }[columns.length] ?? [100];
+
+  let layout = columns[columns.length - 1] as Layout;
+  let rest = widths[widths.length - 1] as number;
+
+  for (let at = columns.length - 2; at >= 0; at--) {
+    const width = widths[at] as number;
+    const total = width + rest;
+
+    layout = {
+      orientation: "horizontal",
+      sizes: [(width / total) * 100, (rest / total) * 100],
+      first: columns[at] as Layout,
+      second: layout,
+    };
+    rest = total;
+  }
+
+  return layout;
+}
 
 const PaneTile: TOC<{
-  Args: { pane: Pane; skips: SkipsService; hide: (tile: OptionalTile) => void };
+  Args: {
+    pane: Pane;
+    skips: SkipsService;
+    history: HistoryService;
+    hide: (tile: Pane) => void;
+  };
 }> = <template>
   {{#if (eq @pane "now-playing")}}
     {{! No title bar: the song is the title. A drag on the strip at the top moves the tile. }}
     <Tile @title="Now playing" @decorations={{false}} data-pane={{@pane}}>
       <NowPlaying />
-    </Tile>
-  {{else if (eq @pane "start")}}
-    <Tile @title="Start a radio" data-pane={{@pane}}>
-      <StartForm />
-    </Tile>
-  {{else if (eq @pane "up-next")}}
-    <Tile @title="Up next" data-pane={{@pane}}>
-      <UpNext />
-    </Tile>
-  {{else if (eq @pane "search")}}
-    <Tile
-      @title="Search"
-      @onClose={{fn @hide "search"}}
-      @closeLabel="Hide search"
-      data-pane={{@pane}}
-    >
-      <SearchResults />
-    </Tile>
-  {{else if (eq @pane "library")}}
-    <Tile
-      @title="Library"
-      @onClose={{fn @hide "library"}}
-      @closeLabel="Hide library"
-      data-pane={{@pane}}
-    >
-      <LibraryView />
     </Tile>
   {{else if (eq @pane "skipped")}}
     {{! A tile with a footer block always shows the footer, so an empty list gets a tile without one. }}
@@ -146,28 +149,74 @@ const PaneTile: TOC<{
         <SkipHistory />
       </Tile>
     {{/if}}
-  {{else if (eq @pane "stats")}}
-    <Tile @title="Stats" @onClose={{fn @hide "stats"}} @closeLabel="Hide stats" data-pane={{@pane}}>
-      <Stats />
-    </Tile>
-  {{else if (eq @pane "block-list")}}
+  {{else if (eq @pane "history")}}
+    {{#if @history.entries.length}}
+      <Tile
+        @title="History"
+        @onClose={{fn @hide "history"}}
+        @closeLabel="Hide history"
+        data-pane={{@pane}}
+      >
+        <:default>
+          <PlayHistory />
+        </:default>
+        <:footer>
+          <InlineConfirmButton @onConfirm={{@history.clear}} @confirmLabel="Clear history">Clear
+            history</InlineConfirmButton>
+        </:footer>
+      </Tile>
+    {{else}}
+      <Tile
+        @title="History"
+        @onClose={{fn @hide "history"}}
+        @closeLabel="Hide history"
+        data-pane={{@pane}}
+      >
+        <PlayHistory />
+      </Tile>
+    {{/if}}
+  {{else}}
     <Tile
-      @title="Settings"
-      @onClose={{fn @hide "block-list"}}
-      @closeLabel="Hide settings"
+      @title={{titleOf @pane}}
+      @onClose={{fn @hide @pane}}
+      @closeLabel="Hide {{titleOf @pane}}"
       data-pane={{@pane}}
     >
-      <ListSettings />
+      {{#if (eq @pane "search")}}
+        <SearchResults />
+      {{else if (eq @pane "home")}}
+        <Home />
+      {{else if (eq @pane "up-next")}}
+        <UpNext />
+      {{else if (eq @pane "playlists")}}
+        <LibrarySection @section="playlists" />
+      {{else if (eq @pane "liked")}}
+        <LibrarySection @section="liked" />
+      {{else if (eq @pane "artists")}}
+        <LibrarySection @section="artists" />
+      {{else if (eq @pane "stats")}}
+        <Stats />
+      {{else if (eq @pane "block-list")}}
+        <ListSettings />
+      {{/if}}
     </Tile>
   {{/if}}
 </template>;
 
 /**
+ * The title bar text of a tile.
+ */
+function titleOf(pane: Pane): string {
+  return pane === "now-playing" ? "Now playing" : TITLES[pane];
+}
+
+/**
  * The tiles of the app. On a wide screen, a drag on a title bar moves a tile,
  * and a drag on the line between two tiles resizes them.
- * The toggles in the header show and hide the optional tiles.
+ * The buttons in the header show and hide the tiles.
  */
 export class Workspace extends Component<{ Element: HTMLDivElement }> {
+  @service declare history: HistoryService;
   @service declare skips: SkipsService;
   @service declare tiles: TilesService;
 
@@ -177,26 +226,36 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
   get panes(): Pane[] {
     const shown: Pane[] = OPTIONAL_TILES.filter((tile) => this.tiles.shows(tile));
 
-    return (ALWAYS as readonly Pane[]).concat(shown);
+    return (["now-playing"] as Pane[]).concat(shown);
   }
 
   /**
-   * Each set of shown tiles has its own saved layout. Without one, the optional tiles
-   * get a column of their own, and not a part of the tile that last had the focus.
+   * Each set of shown tiles has its own saved layout.
    */
   get layoutKey() {
-    return `radio-filter/layout-3:${this.panes.slice(ALWAYS.length).join(",")}`;
+    return `radio-filter/layout-4:${this.panes.slice(1).join(",")}`;
   }
 
   @cached
   get defaultLayout() {
-    return defaultLayoutFor(this.panes.length - ALWAYS.length);
+    return defaultLayoutFor(this.panes);
   }
 
+  /**
+   * On a phone, a search shows first, then the song that plays.
+   */
   @cached
   get stack(): Pane[] {
-    return STACK.filter((pane) => this.panes.includes(pane));
+    const { panes } = this;
+
+    return panes.includes("search")
+      ? (["search"] as Pane[]).concat(panes.filter((pane) => pane !== "search"))
+      : panes;
   }
+
+  hide = (tile: Pane) => {
+    if (tile !== "now-playing") this.tiles.hide(tile);
+  };
 
   <template>
     {{#if this.wide.matches}}
@@ -209,14 +268,24 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
           ...attributes
           as |pane|
         >
-          <PaneTile @pane={{pane}} @skips={{this.skips}} @hide={{this.tiles.hide}} />
+          <PaneTile
+            @pane={{pane}}
+            @skips={{this.skips}}
+            @history={{this.history}}
+            @hide={{this.hide}}
+          />
         </TileTree>
       {{/each}}
     {{else}}
       <div class="stack" ...attributes>
         {{#each this.stack as |pane|}}
           <div class="slot" data-slot={{pane}}>
-            <PaneTile @pane={{pane}} @skips={{this.skips}} @hide={{this.tiles.hide}} />
+            <PaneTile
+              @pane={{pane}}
+              @skips={{this.skips}}
+              @history={{this.history}}
+              @hide={{this.hide}}
+            />
           </div>
         {{/each}}
       </div>
@@ -231,9 +300,15 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
       }
 
       /**
-       * A long mix scrolls in its tile, so the tiles after it stay near.
+       * Long lists scroll in their tile, so the tiles after them stay near.
        */
-      .slot[data-slot="up-next"] {
+      .slot:is(
+        [data-slot="up-next"],
+        [data-slot="history"],
+        [data-slot="liked"],
+        [data-slot="playlists"],
+        [data-slot="artists"]
+      ) {
         display: flex;
         flex-direction: column;
         max-block-size: 28rem;

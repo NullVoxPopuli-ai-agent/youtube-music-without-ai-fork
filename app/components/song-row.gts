@@ -2,16 +2,22 @@ import Component from "@glimmer/component";
 import { service } from "@ember/service";
 
 import { Badge } from "nvp.ui/badge";
-import { getPromiseState } from "reactiveweb/get-promise-state";
+
+import { aiLabel } from "#utils/zoundhub.ts";
 
 import type FlagsService from "#services/flags.ts";
 import type RadioService from "#services/radio.ts";
 import type RatingsService from "#services/ratings.ts";
+import type { Song } from "#utils/youtube.ts";
 
 interface Signature {
   Element: HTMLDivElement;
   Args: {
     id: string;
+    /**
+     * What a list already knows about the song, for example from the history.
+     */
+    song?: Song;
   };
   Blocks: {
     /**
@@ -29,16 +35,18 @@ export class SongRow extends Component<Signature> {
   @service declare flags: FlagsService;
   @service declare ratings: RatingsService;
 
-  get state() {
-    return getPromiseState(this.radio.match(this.args.id));
-  }
-
+  /**
+   * The radio fills this from player events, search results and the library.
+   * The row only reads it.
+   */
   get song() {
-    return this.state.resolved?.song;
+    return this.radio.songs.get(this.args.id) ?? this.args.song;
   }
 
   get artist() {
-    return this.state.resolved?.artist;
+    const { song } = this;
+
+    return song ? this.radio.blocklist.find(song) : undefined;
   }
 
   get blocked() {
@@ -80,13 +88,11 @@ export class SongRow extends Component<Signature> {
       {{/if}}
 
       <span class="text">
-        {{#if this.state.isLoading}}
-          <span class="title muted">Looking up…</span>
-        {{else if this.song}}
+        {{#if this.song}}
           <span class="title">{{this.song.title}}</span>
           <span class="author">{{this.song.author}}</span>
         {{else}}
-          <span class="title muted">Private or deleted video</span>
+          <span class="title muted">Looking up…</span>
         {{/if}}
       </span>
 
@@ -94,13 +100,13 @@ export class SongRow extends Component<Signature> {
         <span class="badges">
           {{#if this.blocked}}
             <Badge @variant="danger" data-test-blocked>
-              Skip: Zoundhub rating
-              {{this.artist.rating}}
+              Skip:
+              {{aiLabel this.artist.rating}}
             </Badge>
           {{else if this.disliked}}
             <Badge @variant="danger" data-test-disliked>Skip: you gave a thumbs down</Badge>
           {{else if this.artist}}
-            <Badge data-test-listed>Zoundhub rating {{this.artist.rating}}</Badge>
+            <Badge data-test-listed>{{aiLabel this.artist.rating}}</Badge>
           {{/if}}
           {{#if this.flagged}}
             <Badge @variant="secondary" data-test-flagged>Suspected AI</Badge>

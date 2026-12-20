@@ -1,44 +1,58 @@
 import { tracked } from "@glimmer/tracking";
-import { trackedSet } from "@ember/reactive/collections";
+import { trackedMap, trackedSet } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 import { waitForPromise } from "@ember/test-waiters";
 
+import { ListReader } from "#utils/list-reader.ts";
 import { PARAMS } from "#utils/params.ts";
-import { mixOf, type Song, songOf } from "#utils/youtube.ts";
+import { readStored, writeStored } from "#utils/storage.ts";
+import { aspectOf, mixOf, type Song, songOf } from "#utils/youtube.ts";
 
 import type BlocklistService from "#services/blocklist.ts";
+import type HistoryService from "#services/history.ts";
 import type RatingsService from "#services/ratings.ts";
 import type SkipsService from "#services/skips.ts";
 import type UrlStateService from "#services/url-state.ts";
 import type { ZoundhubArtist } from "#utils/zoundhub.ts";
 
 const RESTART_AFTER_SECONDS = 3;
-
-export interface Match {
-  song: Song | undefined;
-
-  /**
-   * The artist on the Zoundhub list, at any rating.
-   */
-  artist: ZoundhubArtist | undefined;
-}
+const AUTOPLAY_KEY = "radio-filter/autoplay";
 
 /**
- * The radio: a YouTube mix in the embedded player, minus the songs that the block list has.
+ * How often the shown time follows the player while it plays.
+ * The IFrame API has no event for the time.
+ */
+const CLOCK_MS = 500;
+
+/**
+ * Song lookups that run at once. The songs next in the queue go first.
+ */
+const LOOKUPS_AT_ONCE = 4;
+
+/**
+ * The radio: YouTube's embedded player, minus the songs that the block list has.
  *
- * - Before a song plays, the radio looks up its artist.
- *   A blocked song goes to the skip history, and the player moves to the next song.
- *   A song that the user disliked is skipped too.
- * - At the end of a mix, a new mix starts from the last song that played.
+ * The radio keeps its own queue and gives the player one song at a time.
+ * A hidden second player reads the songs of mixes, albums and playlists (`ListReader`).
+ *
+ * - Before a song plays, the radio looks up its artist. A blocked song goes to the skip history,
+ *   and the radio moves on. A song that the user disliked is skipped too.
+ * - A radio from a song plays that song, then YouTube's mix for it.
+ * - With autoplay on, a new mix starts at the end of the queue, from the last song that played.
+ *
+ * All the work here starts from a click or from an event of a player, never from a render.
  */
 export default class RadioService extends Service {
   @service declare blocklist: BlocklistService;
+  @service declare history: HistoryService;
   @service declare skips: SkipsService;
   @service declare ratings: RatingsService;
   @service("url-state") declare urlState: UrlStateService;
 
+  reader = new ListReader();
+
   @tracked player: YT.Player | undefined;
-  @tracked playlist: readonly string[] = [];
+  @tracked queue: readonly string[] = [];
   @tracked index = -1;
 
   /**
@@ -47,26 +61,68 @@ export default class RadioService extends Service {
   @tracked state: YT.PlayerState | undefined;
 
   /**
+   * The time of the song that plays, in seconds.
+   */
+  @tracked time = 0;
+  @tracked duration = 0;
+
+  /**
+   * At the end of the queue, a new mix starts. Off, the music stops there.
+   */
+  @tracked autoplay = readStored<boolean>(AUTOPLAY_KEY) ?? true;
+
+  /**
+   * A list that the hidden player reads, for the "Loading…" of Up next.
+   */
+  @tracked reading: Promise<unknown> | undefined;
+
+  /**
+   * What the rows show for each video: from search results, the library, or a lookup.
+   */
+  songs = trackedMap<string, Song>();
+
+  /**
+   * Width divided by height of each video, so a vertical video gets a tall player.
+   */
+  aspects = trackedMap<string, number>();
+
+  /**
    * Videos whose owners do not allow the embedded player.
    */
   unplayable = trackedSet<string>();
 
-  /**
-   * A match is good for one list. A newer list from `checkForUpdate` looks the artists up again.
-   */
-  #matches = new Map<string, { list: unknown; match: Promise<Match> }>();
+  #lookups = new Map<string, Promise<Song | undefined>>();
+  #waiting: string[] = [];
+  #running = 0;
+
   #lastPlayed: string | undefined;
+  #lastRecorded: string | undefined;
+  #clock: ReturnType<typeof setInterval> | undefined;
+
+  /**
+   * Each new queue gets a number, so a list that arrives late does not change a newer queue.
+   */
+  #generation = 0;
+
+  /**
+   * Each move to another song gets a number, so an older move that waits on a lookup stops.
+   */
+  #step = 0;
 
   get seed(): string | undefined {
     return this.urlState.param(PARAMS.seed);
   }
 
+  get list(): string | undefined {
+    return this.urlState.param(PARAMS.list);
+  }
+
   get current(): string | undefined {
-    return this.playlist[this.index];
+    return this.queue[this.index];
   }
 
   get upNext(): readonly string[] {
-    return this.playlist.slice(this.index + 1);
+    return this.queue.slice(this.index + 1);
   }
 
   get playing(): boolean {
@@ -79,42 +135,55 @@ export default class RadioService extends Service {
   }
 
   /**
-   * Starts a new radio from a song.
+   * The artist of a video on the Zoundhub list, at any rating, once the video is known.
    */
-  /**
-   * What the player starts with: a playlist or an album, or else the radio mix of the seed.
-   */
-  get list(): string | undefined {
-    const list = this.urlState.param(PARAMS.list);
+  artistOf(id: string): ZoundhubArtist | undefined {
+    const song = this.songs.get(id);
 
-    if (list) return list;
-
-    return this.seed ? mixOf(this.seed) : undefined;
+    return song ? this.blocklist.find(song) : undefined;
   }
 
   /**
-   * Plays a playlist or an album from the start. The radio still skips blocked songs in it,
-   * and a radio mix follows at its end.
+   * Whether the radio skips this video: by the Zoundhub list, or by a thumbs down.
+   */
+  isSkipped(id: string): boolean {
+    const artist = this.artistOf(id);
+
+    return (artist ? this.blocklist.blocks(artist) : false) || this.ratings.known(id) === "dislike";
+  }
+
+  /**
+   * Songs that a search or the library already described, so no lookup is needed.
+   */
+  know(songs: readonly Song[]) {
+    for (const song of songs) {
+      if (!this.songs.has(song.id)) this.songs.set(song.id, song);
+    }
+  }
+
+  /**
+   * Starts a radio from a song: that song now, then YouTube's mix for it.
+   */
+  start = (id: string) => {
+    this.urlState.update({ [PARAMS.seed]: id, [PARAMS.list]: null });
+    this.#startRadio(id);
+  };
+
+  /**
+   * Plays a playlist or an album from the start.
    */
   playList = (list: string) => {
     this.urlState.update({ [PARAMS.list]: list, [PARAMS.seed]: null });
-    this.player?.loadPlaylist({ list, listType: "playlist" });
+    this.#startList(list);
   };
 
-  start = (id: string) => {
-    this.urlState.update({ [PARAMS.seed]: id, [PARAMS.list]: null });
-    this.#lastPlayed = id;
-    this.player?.loadPlaylist({ list: mixOf(id), listType: "playlist" });
+  setAutoplay = (on: boolean) => {
+    this.autoplay = on;
+    writeStored(AUTOPLAY_KEY, on);
   };
 
   skip = () => {
-    if (!this.player) return;
-
-    if (this.index < this.playlist.length - 1) {
-      this.player.nextVideo();
-    } else {
-      this.#nextMix();
-    }
+    this.#advance(this.index + 1);
   };
 
   togglePlay = () => {
@@ -129,86 +198,95 @@ export default class RadioService extends Service {
 
   /**
    * As in other players: a song that played for a few seconds starts again,
-   * and else the song before it plays.
-   * Blocked and disliked songs are not "before it", because the radio skipped them.
+   * and else the song before it plays. Skipped songs are not "before it".
    */
-  previous = async () => {
+  previous = () => {
     if (!this.player) return;
 
     if (this.player.getCurrentTime() > RESTART_AFTER_SECONDS) {
-      this.player.seekTo(0, true);
+      this.seek(0);
 
       return;
     }
 
     for (let index = this.index - 1; index >= 0; index--) {
-      const id = this.playlist[index];
+      const id = this.queue[index];
 
-      if (!id || this.unplayable.has(id)) continue;
-
-      const match = await this.match(id).catch(() => undefined);
-
-      if (match?.artist && this.blocklist.blocks(match.artist)) continue;
-      if (this.ratings.known(id) === "dislike") continue;
+      if (!id || this.unplayable.has(id) || this.isSkipped(id)) continue;
 
       this.playAt(index);
 
       return;
     }
 
-    this.player.seekTo(0, true);
+    this.seek(0);
   };
 
   seek = (seconds: number) => {
     this.player?.seekTo(seconds, true);
+    this.time = seconds;
   };
 
   playAt = (index: number) => {
-    this.player?.playVideoAt(index);
+    this.#step++;
+    this.#play(index);
   };
 
-  match(id: string): Promise<Match> {
-    const list = this.blocklist.list;
-    const cached = this.#matches.get(id);
+  /**
+   * Puts another video in the place of the one that plays, at the same time.
+   * For the Song and Video versions of one song.
+   */
+  replaceCurrent(id: string) {
+    const at = this.index;
 
-    if (cached?.list === list) return cached.match;
+    if (at < 0 || !this.player) return;
 
-    const match = songOf(id).then(async (song) => ({
-      song,
-      artist: song ? await this.blocklist.listedArtist(song) : undefined,
-    }));
+    const time = this.player.getCurrentTime();
+    const queue = this.queue.slice();
 
-    match.catch(() => this.#matches.delete(id));
-    this.#matches.set(id, { list, match });
-
-    return match;
+    queue[at] = id;
+    this.queue = queue;
+    this.#lookUp([id]);
+    void this.#loadAspect(id);
+    this.player.loadVideoById(id, time);
   }
 
+  /**
+   * The player is ready: it plays what the URL says.
+   */
   attach(player: YT.Player) {
     this.player = player;
-    this.#read(player);
+
+    const { list, seed } = this;
+
+    if (list) this.#startList(list);
+    else if (seed) this.#startRadio(seed);
   }
 
   detach() {
     this.player = undefined;
+    this.#stopClock();
   }
 
   onStateChange = (event: YT.OnStateChangeEvent) => {
-    this.#read(event.target);
+    const player = event.target;
+
     this.state = event.data;
 
+    if (event.data === YT.PlayerState.PLAYING) {
+      this.#startClock(player);
+    } else {
+      this.#stopClock();
+      this.#readTime(player);
+    }
+
     switch (event.data) {
-      /**
-       * The next song is loaded, but has not started.
-       * This is the time to skip it, before any sound.
-       */
-      case YT.PlayerState.UNSTARTED:
       case YT.PlayerState.PLAYING:
         void waitForPromise(this.#check(this.index));
 
         break;
       case YT.PlayerState.ENDED:
-        if (this.index >= this.playlist.length - 1) this.#nextMix();
+        this.#advance(this.index + 1);
 
         break;
     }
@@ -224,61 +302,218 @@ export default class RadioService extends Service {
 
     if (id) this.unplayable.add(id);
 
-    this.skip();
+    this.#advance(this.index + 1);
   };
 
-  #read(player: YT.Player) {
-    const playlist = player.getPlaylist() ?? [];
-    const index = player.getPlaylistIndex();
-
-    if (playlist.join() !== this.playlist.join()) {
-      this.playlist = playlist;
-
-      /**
-       * Look up the whole mix at once, so each check before a song is fast.
-       */
-      for (const id of playlist) void this.match(id);
-    }
-
-    if (index !== this.index) this.index = index;
+  willDestroy() {
+    super.willDestroy();
+    this.#stopClock();
   }
 
-  async #check(index: number) {
-    const id = this.playlist[index];
+  #startRadio(seed: string) {
+    const generation = ++this.#generation;
 
-    if (!id) return;
+    this.#lastPlayed = seed;
+    this.queue = [seed];
+    this.index = -1;
+    this.#advance(0);
+    this.#append(generation, mixOf(seed), seed);
+  }
 
-    const { song, artist } = await this.match(id);
+  #startList(list: string) {
+    const generation = ++this.#generation;
 
-    /**
-     * The player moved on while the lookup ran.
-     */
-    if (this.index !== index) return;
+    this.queue = [];
+    this.index = -1;
+    this.#append(generation, list, undefined, true);
+  }
 
-    if (song && artist && this.blocklist.blocks(artist)) {
-      this.skips.add(song, artist);
-      this.skip();
+  /**
+   * Reads a list with the hidden player, and adds its songs to the end of the queue.
+   */
+  #append(generation: number, list: string, without: string | undefined, playFirst = false) {
+    const from = this.queue.length;
+    const reading = this.reader.read(list).then((ids) => {
+      if (generation !== this.#generation) return;
+
+      const queued = new Set(this.queue);
+      const added = ids.filter((id) => id !== without && !queued.has(id));
+
+      this.queue = this.queue.concat(added);
+      this.#lookUp(this.queue.slice(Math.max(0, this.index)));
+
+      if (playFirst) this.#advance(from);
+    });
+
+    this.reading = waitForPromise(reading);
+  }
+
+  /**
+   * Plays the first song from `index` on that the radio does not skip.
+   * It looks each song up before it loads anything, so blocked songs make no sound at all,
+   * and a row of blocked songs goes by in one step.
+   */
+  #advance(index: number) {
+    void waitForPromise(this.#advanceFrom(index, ++this.#step));
+  }
+
+  async #advanceFrom(index: number, step: number) {
+    await this.blocklist.list.catch(() => undefined);
+
+    for (let at = index; at < this.queue.length; at++) {
+      const id = this.queue[at];
+
+      if (!id || this.unplayable.has(id) || this.ratings.known(id) === "dislike") continue;
+
+      const song = await this.#lookupSong(id);
+
+      /**
+       * A newer skip, start or click took over while the lookup ran.
+       */
+      if (step !== this.#step) return;
+
+      const artist = song ? this.blocklist.find(song) : undefined;
+
+      if (song && artist && this.blocklist.blocks(artist)) {
+        this.skips.add(song, artist);
+        continue;
+      }
+
+      this.#play(at);
 
       return;
     }
 
-    if (this.ratings.known(id) === "dislike") {
-      this.skip();
+    /**
+     * The end of the queue.
+     */
+    const from = this.#lastPlayed ?? this.seed;
+
+    if (this.autoplay && from) {
+      this.#append(this.#generation, mixOf(from), from, true);
+    } else {
+      this.player?.stopVideo();
+    }
+  }
+
+  #play(index: number) {
+    const id = this.queue[index];
+
+    if (!id || !this.player) return;
+
+    this.index = index;
+    this.player.loadVideoById(id);
+    this.#lookUp(this.queue.slice(index));
+    void this.#loadAspect(id);
+    void this.ratings.refresh(id).catch(() => undefined);
+  }
+
+  #readTime(player: YT.Player) {
+    const time = player.getCurrentTime();
+    const duration = player.getDuration();
+
+    if (Math.floor(time) !== Math.floor(this.time)) this.time = time;
+    if (duration !== this.duration) this.duration = duration;
+  }
+
+  #startClock(player: YT.Player) {
+    this.#stopClock();
+    this.#readTime(player);
+    this.#clock = setInterval(() => this.#readTime(player), CLOCK_MS);
+  }
+
+  #stopClock() {
+    clearInterval(this.#clock);
+    this.#clock = undefined;
+  }
+
+  async #loadAspect(id: string) {
+    if (this.aspects.has(id)) return;
+
+    this.aspects.set(id, await aspectOf(id));
+  }
+
+  /**
+   * Looks up songs in order, a few at a time, so that the next songs come first
+   * and the page does not take 50 answers at once.
+   */
+  #lookUp(ids: readonly string[]) {
+    this.#waiting = ids.filter((id) => !this.songs.has(id) && !this.#lookups.has(id));
+
+    for (let i = this.#running; i < LOOKUPS_AT_ONCE; i++) void this.#nextLookup();
+  }
+
+  async #nextLookup() {
+    const id = this.#waiting.shift();
+
+    if (!id) return;
+
+    this.#running++;
+
+    try {
+      await this.#lookupSong(id);
+    } finally {
+      this.#running--;
+      void this.#nextLookup();
+    }
+  }
+
+  async #lookupSong(id: string): Promise<Song | undefined> {
+    const known = this.songs.get(id);
+
+    if (known) return known;
+
+    let lookup = this.#lookups.get(id);
+
+    if (!lookup) {
+      lookup = songOf(id);
+      this.#lookups.set(id, lookup);
+    }
+
+    try {
+      const song = await lookup;
+
+      if (song) this.songs.set(id, song);
+
+      return song;
+    } catch {
+      this.#lookups.delete(id);
+
+      return undefined;
+    }
+  }
+
+  /**
+   * A song that started before its lookup finished: check it now.
+   */
+  async #check(index: number) {
+    const id = this.queue[index];
+
+    if (!id) return;
+
+    const song = await this.#lookupSong(id);
+
+    await this.blocklist.list.catch(() => undefined);
+
+    /**
+     * The radio moved on while the lookup ran.
+     */
+    if (this.index !== index) return;
+
+    const artist = song ? this.blocklist.find(song) : undefined;
+
+    if (song && artist && this.blocklist.blocks(artist)) {
+      this.skips.add(song, artist);
+      this.#advance(index + 1);
 
       return;
     }
 
     this.#lastPlayed = id;
-  }
 
-  #nextMix() {
-    const from = this.#lastPlayed ?? this.seed;
-
-    if (!from || !this.player) return;
-
-    /**
-     * The first song of a mix is the song that it starts from, which already played.
-     */
-    this.player.loadPlaylist({ list: mixOf(from), listType: "playlist", index: 1 });
+    if (song && this.#lastRecorded !== id) {
+      this.#lastRecorded = id;
+      this.history.add(song);
+    }
   }
 }

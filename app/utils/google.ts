@@ -1,3 +1,5 @@
+import type { Song } from "#utils/youtube.ts";
+
 /**
  * The OAuth client of this app, from the Google Cloud console.
  * Without it, the app still skips songs, but cannot dislike them.
@@ -112,6 +114,7 @@ export interface Playlist {
   id: string;
   title: string;
   count: number;
+  thumbnail: string | undefined;
 }
 
 /**
@@ -126,13 +129,21 @@ export async function listPlaylists(token: string): Promise<Playlist[]> {
   if (!response.ok) throw new Error(`YouTube did not give the playlists (${response.status}).`);
 
   const body = (await response.json()) as {
-    items?: { id: string; snippet: { title: string }; contentDetails: { itemCount: number } }[];
+    items?: {
+      id: string;
+      snippet: {
+        title: string;
+        thumbnails?: { medium?: { url: string }; default?: { url: string } };
+      };
+      contentDetails: { itemCount: number };
+    }[];
   };
 
   return (body.items ?? []).map((item) => ({
     id: item.id,
     title: item.snippet.title,
     count: item.contentDetails.itemCount,
+    thumbnail: item.snippet.thumbnails?.medium?.url ?? item.snippet.thumbnails?.default?.url,
   }));
 }
 
@@ -180,14 +191,13 @@ export interface Found {
   thumbnail: string | undefined;
 }
 
-const TYPES: Record<SearchKind, string> = { artist: "channel", album: "playlist", track: "video" };
-
 interface ApiItem {
   id: string | { kind: string; videoId?: string; playlistId?: string; channelId?: string };
   snippet: {
     title: string;
     channelTitle: string;
     channelId: string;
+    categoryId?: string;
     resourceId?: { channelId?: string };
     thumbnails?: { default?: { url: string }; medium?: { url: string } };
   };
@@ -234,15 +244,84 @@ async function getJson<T>(token: string, url: string, what: string): Promise<T> 
 }
 
 /**
- * One search for all the kinds, so that it costs 100 quota units, not 100 for each kind.
+ * YouTube's category for music videos and songs.
  */
-export async function search(token: string, query: string, kinds: SearchKind[]): Promise<Found[]> {
-  const params = new URLSearchParams({
-    part: "snippet",
-    q: query,
-    type: kinds.map((kind) => TYPES[kind]).join(","),
-    maxResults: "25",
-  });
+const MUSIC_CATEGORY = "10";
+
+export interface SearchResults {
+  songs: Found[];
+  albums: Found[];
+  artists: Found[];
+}
+
+/**
+ * The channel of a song, as an artist: "Name - Topic" and "NameVEVO" are channels of the artist "Name".
+ */
+function artistOfSong(song: Found): Found {
+  return {
+    kind: "artist",
+    id: song.channelId,
+    channelId: song.channelId,
+    title: song.channel.replace(/\s+-\s+Topic$/i, "").replace(/VEVO$/i, ""),
+    channel: song.channel,
+    thumbnail: undefined,
+  };
+}
+
+/**
+ * Music only:
+ *
+ * - Songs are videos in YouTube's Music category. One call, 100 quota units.
+ * - Artists are the channels of those songs, so they cost nothing more.
+ * - Albums are the playlists that YouTube made for albums (`OLAK5uy_`). Another 100 units,
+ *   only when the user looks for albums.
+ */
+export async function search(
+  token: string,
+  query: string,
+  kinds: SearchKind[],
+): Promise<SearchResults> {
+  const wantsSongs = kinds.includes("track") || kinds.includes("artist");
+  const songs = wantsSongs
+    ? await searchItems(token, { q: query, type: "video", videoCategoryId: MUSIC_CATEGORY })
+    : [];
+  const albums = kinds.includes("album")
+    ? (await searchItems(token, { q: query, type: "playlist" })).filter(
+        (found) => found.kind === "album",
+      )
+    : [];
+  /**
+   * One artist for each name: "Name - Topic" and the channel "Name" are the same artist.
+   * The artist's own channel wins, because its long videos are its music videos.
+   */
+  const artists = new Map<string, Found>();
+
+  for (const song of songs) {
+    const artist = artistOfSong(song);
+    const key = artist.title.toLocaleLowerCase();
+    const known = artists.get(key);
+
+    if (!known || (/\s-\sTopic$/i.test(known.channel) && !/\s-\sTopic$/i.test(song.channel))) {
+      artists.set(key, artist);
+    }
+  }
+
+  return {
+    songs: kinds.includes("track") ? songs : [],
+    albums,
+    artists: kinds.includes("artist") ? Array.from(artists.values()) : [],
+  };
+}
+
+/**
+ * Music videos and songs for a text. It costs 100 quota units.
+ */
+export function searchMusic(token: string, query: string): Promise<Found[]> {
+  return searchItems(token, { q: query, type: "video", videoCategoryId: MUSIC_CATEGORY });
+}
+
+async function searchItems(token: string, query: Record<string, string>): Promise<Found[]> {
+  const params = new URLSearchParams({ part: "snippet", maxResults: "25", ...query });
   const body = await getJson<{ items?: ApiItem[] }>(
     token,
     `https://www.googleapis.com/youtube/v3/search?${params}`,
@@ -253,7 +332,8 @@ export async function search(token: string, query: string, kinds: SearchKind[]):
 }
 
 /**
- * The songs that the account gave a thumbs up, up to 50. It costs 1 quota unit.
+ * The songs that the account gave a thumbs up, up to 50, without the videos that are not music.
+ * It costs 1 quota unit.
  */
 export async function likedSongs(token: string): Promise<Found[]> {
   const body = await getJson<{ items?: ApiItem[] }>(
@@ -262,11 +342,13 @@ export async function likedSongs(token: string): Promise<Found[]> {
     "your liked songs",
   );
 
-  return (body.items ?? []).flatMap((item) => foundOf(item) ?? []);
+  return (body.items ?? [])
+    .filter((item) => item.snippet.categoryId === MUSIC_CATEGORY)
+    .flatMap((item) => foundOf(item) ?? []);
 }
 
 /**
- * The channels that the account follows, up to 50. It costs 1 quota unit.
+ * The music channels that the account follows, from its first 50 subscriptions. It costs 2 quota units.
  */
 export async function followedArtists(token: string): Promise<Found[]> {
   const body = await getJson<{ items?: ApiItem[] }>(
@@ -275,7 +357,7 @@ export async function followedArtists(token: string): Promise<Found[]> {
     "the artists that you follow",
   );
 
-  return (body.items ?? []).flatMap((item) => {
+  const channels = (body.items ?? []).flatMap((item) => {
     const channelId = item.snippet.resourceId?.channelId;
 
     if (!channelId) return [];
@@ -291,6 +373,34 @@ export async function followedArtists(token: string): Promise<Found[]> {
       },
     ];
   });
+
+  if (channels.length === 0) return channels;
+
+  const music = await musicChannels(
+    token,
+    channels.map((channel) => channel.channelId),
+  );
+
+  return channels.filter((channel) => music.has(channel.channelId));
+}
+
+/**
+ * The channels that YouTube files under music: one of their topics is a kind of music,
+ * such as "Rock_music" or "Hip_hop_music". It costs 1 quota unit for up to 50 channels.
+ */
+async function musicChannels(token: string, ids: string[]): Promise<Set<string>> {
+  const params = new URLSearchParams({ part: "topicDetails", id: ids.join(","), maxResults: "50" });
+  const body = await getJson<{
+    items?: { id: string; topicDetails?: { topicCategories?: string[] } }[];
+  }>(token, `https://www.googleapis.com/youtube/v3/channels?${params}`, "the artists");
+
+  return new Set(
+    (body.items ?? [])
+      .filter((item) =>
+        (item.topicDetails?.topicCategories ?? []).some((topic) => /music/i.test(topic)),
+      )
+      .map((item) => item.id),
+  );
 }
 
 /**
@@ -300,4 +410,31 @@ export async function followedArtists(token: string): Promise<Found[]> {
  */
 export function uploadsOf(channelId: string): string {
   return channelId.startsWith("UC") ? `UULF${channelId.slice(2)}` : channelId;
+}
+
+/**
+ * A song from a search or the library, in the shape of the radio's songs.
+ */
+export function songFromFound(found: Found): Song {
+  return { id: found.id, title: found.title, author: found.channel, thumbnail: found.thumbnail };
+}
+
+/**
+ * The most popular music videos in a country, from YouTube's chart. It costs 1 quota unit.
+ */
+export async function topMusic(token: string, regionCode: string): Promise<Found[]> {
+  const params = new URLSearchParams({
+    part: "snippet",
+    chart: "mostPopular",
+    videoCategoryId: MUSIC_CATEGORY,
+    regionCode,
+    maxResults: "24",
+  });
+  const body = await getJson<{ items?: ApiItem[] }>(
+    token,
+    `https://www.googleapis.com/youtube/v3/videos?${params}`,
+    "the top music videos",
+  );
+
+  return (body.items ?? []).flatMap((item) => foundOf(item) ?? []);
 }

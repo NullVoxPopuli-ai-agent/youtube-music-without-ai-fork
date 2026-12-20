@@ -3,6 +3,7 @@ import { Shell } from "nvp.ui/shell";
 import { ThemeToggle } from "nvp.ui/theme-toggle";
 
 import { AccountButton } from "#components/account-button.gts";
+import { AutoplayToggle } from "#components/autoplay-toggle.gts";
 import { HeaderSearch } from "#components/header-search.gts";
 import { Player } from "#components/player.gts";
 import { PlaylistPicker } from "#components/playlist-picker.gts";
@@ -20,6 +21,7 @@ import { Workspace } from "#components/workspace.gts";
         <:right>
           <HeaderSearch />
           <TileToggles />
+          <AutoplayToggle />
           <AccountButton />
           <ThemeToggle />
         </:right>

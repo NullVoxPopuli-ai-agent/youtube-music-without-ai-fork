@@ -4,12 +4,48 @@ import { service } from "@ember/service";
 import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { LIBRARY_TILES } from "#services/tiles.ts";
+
 import type AccountService from "#services/account.ts";
+import type LibraryService from "#services/library.ts";
+import type { LibrarySection } from "#services/library.ts";
+import type RadioService from "#services/radio.ts";
+import type RatingsService from "#services/ratings.ts";
+import type TilesService from "#services/tiles.ts";
 
 /**
  * Sign-in for thumbs up and thumbs down. Without it, the radio still skips songs.
  */
 export class AccountButton extends Component {
+  @service declare library: LibraryService;
+  @service declare radio: RadioService;
+  @service declare ratings: RatingsService;
+  @service declare tiles: TilesService;
+
+  /**
+   * After the sign-in, the open library tiles and the rating of the song that plays load.
+   */
+  signIn = async () => {
+    this.account.signIn();
+
+    try {
+      await this.account.signingIn;
+    } catch {
+      /**
+       * The error shows next to the button.
+       */
+      return;
+    }
+
+    for (const tile of LIBRARY_TILES) {
+      if (this.tiles.shows(tile)) this.library.load(tile as LibrarySection);
+    }
+
+    const current = this.radio.current;
+
+    if (current) void this.ratings.refresh(current).catch(() => undefined);
+  };
+
   @service declare account: AccountService;
 
   get error() {
@@ -25,7 +61,7 @@ export class AccountButton extends Component {
     {{else if this.account.configured}}
       <Button
         @variant="primary"
-        @onClick={{this.account.signIn}}
+        @onClick={{this.signIn}}
         @tooltip="Sign in with Google to give thumbs up and thumbs down on YouTube"
         data-test-sign-in
       >Sign in</Button>

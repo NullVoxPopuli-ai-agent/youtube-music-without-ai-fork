@@ -18,11 +18,11 @@ function date(value: string) {
 }
 
 const RATINGS = [
-  { value: 5, label: "5 only" },
-  { value: 4, label: "4 and up (Zoundhub's AI flag)" },
-  { value: 3, label: "3 and up" },
-  { value: 2, label: "2 and up" },
-  { value: 1, label: "Every listed artist" },
+  { value: 5, label: "Very likely AI" },
+  { value: 4, label: "Likely AI or more (Zoundhub's AI flag)" },
+  { value: 3, label: "Maybe AI or more" },
+  { value: 2, label: "Unlikely AI or more" },
+  { value: 1, label: "Every artist on the list" },
 ];
 
 /**
@@ -48,11 +48,11 @@ export class ListSettings extends Component {
   <template>
     <div class="settings">
       <p class="about">
-        Zoundhub rates artists from 1 to 5 by signs of AI-made music. The rating is a guess, so Undo
-        takes an artist off the list.
+        Zoundhub guesses how likely it is that an artist makes music with AI. A guess can be wrong,
+        so Undo takes an artist off the list.
       </p>
 
-      <label for="min-rating">Skip artists rated</label>
+      <label for="min-rating">Skip artists that are</label>
       <select id="min-rating" {{on "change" this.change}}>
         {{#each RATINGS as |rating|}}
           <option

@@ -123,3 +123,21 @@ export class ArtistIndex {
     return undefined;
   }
 }
+
+const AI_LABELS: Record<number, string> = {
+  5: "Very likely AI",
+  4: "Likely AI",
+  3: "Maybe AI",
+  2: "Unlikely AI",
+  1: "Very unlikely AI",
+};
+
+/**
+ * Zoundhub's rating in words, for people who do not know the scale.
+ * Templates cannot narrow an optional rating, so a missing one gives no words.
+ */
+export function aiLabel(rating: number | undefined): string {
+  if (rating === undefined) return "";
+
+  return AI_LABELS[rating] ?? `Zoundhub rating ${rating}`;
+}

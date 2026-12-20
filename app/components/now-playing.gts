@@ -9,7 +9,8 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { Scrubber } from "#components/scrubber.gts";
 import { SongMenu } from "#components/song-menu.gts";
-import { aspectOf, WIDE } from "#utils/youtube.ts";
+import { WIDE } from "#utils/youtube.ts";
+import { aiLabel } from "#utils/zoundhub.ts";
 import PauseIcon from "~icons/material-symbols/pause-rounded";
 import PlayIcon from "~icons/material-symbols/play-arrow-rounded";
 import NextIcon from "~icons/material-symbols/skip-next-rounded";
@@ -20,9 +21,11 @@ import LikedIcon from "~icons/material-symbols/thumb-up";
 import LikeIcon from "~icons/material-symbols/thumb-up-outline";
 
 import type AccountService from "#services/account.ts";
+import type FlagsService from "#services/flags.ts";
 import type RadioService from "#services/radio.ts";
 import type RatingsService from "#services/ratings.ts";
 import type SkipsService from "#services/skips.ts";
+import type VersionsService from "#services/versions.ts";
 import type { Rating } from "#utils/google.ts";
 
 /**
@@ -35,24 +38,53 @@ export class NowPlaying extends Component {
   @service declare skips: SkipsService;
   @service declare account: AccountService;
   @service declare ratings: RatingsService;
+  @service declare flags: FlagsService;
+  @service declare versions: VersionsService;
+
+  get flagged() {
+    const id = this.radio.current;
+
+    return id ? this.flags.has(id) : false;
+  }
+
+  /**
+   * Song is the audio-only upload, Video is the music video, as in YouTube Music.
+   */
+  get version() {
+    return this.song ? this.versions.versionOf(this.song) : undefined;
+  }
+
+  get noVersions() {
+    return this.account.configured ? undefined : "Google sign-in is not set up for this app yet";
+  }
+
+  get switching() {
+    const { switching } = this.versions;
+
+    return switching ? getPromiseState(switching) : undefined;
+  }
+
+  get switchError() {
+    const error = this.switching?.error;
+
+    return error ? (error.original as Error | undefined)?.message : undefined;
+  }
 
   /**
    * The last Like or Dislike click, for its error.
    */
   @tracked rating: Promise<void> | undefined;
 
-  get state() {
+  get song() {
     const id = this.radio.current;
 
-    return id ? getPromiseState(this.radio.match(id)) : undefined;
-  }
-
-  get song() {
-    return this.state?.resolved?.song;
+    return id ? this.radio.songs.get(id) : undefined;
   }
 
   get artist() {
-    return this.state?.resolved?.artist;
+    const id = this.radio.current;
+
+    return id ? this.radio.artistOf(id) : undefined;
   }
 
   /**
@@ -63,7 +95,7 @@ export class NowPlaying extends Component {
     /**
      * With no song, the box is a square that says so.
      */
-    const aspect = id ? (getPromiseState(aspectOf(id)).resolved ?? WIDE) : 1;
+    const aspect = id ? (this.radio.aspects.get(id) ?? WIDE) : 1;
 
     return trustHTML(`--screen-aspect: ${aspect}`);
   }
@@ -85,7 +117,7 @@ export class NowPlaying extends Component {
   get current(): Rating | undefined {
     const id = this.radio.current;
 
-    return id ? this.ratings.ratingOf(id) : undefined;
+    return id ? this.ratings.known(id) : undefined;
   }
 
   get liked() {
@@ -136,6 +168,27 @@ export class NowPlaying extends Component {
 
       <div class="song">
         {{#if this.song}}
+          <div class="versions" role="group" aria-label="Song or video">
+            <Button
+              @variant="bare"
+              @disabled={{this.noVersions}}
+              @onClick={{fn this.versions.switchTo "song"}}
+              aria-pressed={{if (eq this.version "song") "true" "false"}}
+              data-test-version="song"
+            >Song</Button>
+            <Button
+              @variant="bare"
+              @disabled={{this.noVersions}}
+              @onClick={{fn this.versions.switchTo "video"}}
+              aria-pressed={{if (eq this.version "video") "true" "false"}}
+              data-test-version="video"
+            >Video</Button>
+          </div>
+          {{#if this.switching.isLoading}}
+            <p class="muted small">Finding the other version…</p>
+          {{else if this.switchError}}
+            <p class="error small" role="alert">{{this.switchError}}</p>
+          {{/if}}
           <p class="title" data-test-now-title>{{this.song.title}}</p>
           <p class="author">{{this.song.author}}</p>
         {{else if this.radio.current}}
@@ -143,7 +196,10 @@ export class NowPlaying extends Component {
         {{/if}}
         <div class="tags">
           {{#if this.artist}}
-            <Badge data-test-listed>Zoundhub rating {{this.artist.rating}}</Badge>
+            <Badge data-test-listed>{{aiLabel this.artist.rating}}</Badge>
+          {{/if}}
+          {{#if this.flagged}}
+            <Badge @variant="secondary" data-test-now-flagged>Suspected AI</Badge>
           {{/if}}
         </div>
       </div>
@@ -227,8 +283,8 @@ export class NowPlaying extends Component {
         <p class="skipped" data-test-last-skipped>
           Last skipped:
           {{this.lastSkipped.song.title}}
-          ({{this.lastSkipped.artist.name}}, rating
-          {{this.lastSkipped.artist.rating}})
+          ({{this.lastSkipped.artist.name}},
+          {{aiLabel this.lastSkipped.artist.rating}})
         </p>
       {{/if}}
     </div>
@@ -300,6 +356,31 @@ export class NowPlaying extends Component {
       .muted,
       .skipped {
         color: color-mix(in oklab, var(--color-text) 65%, transparent);
+      }
+
+      /**
+       * Two halves of one pill, as the Song and Video switch of YouTube Music.
+       */
+      .versions {
+        display: inline-flex;
+        padding: 2px;
+        border-radius: var(--radius);
+        background: color-mix(in oklab, var(--color-text) 10%, transparent);
+      }
+
+      .versions :global(.nvp__button) {
+        --button-padding-x: var(--padding-3);
+        border-radius: var(--radius);
+        font-size: 0.875rem;
+      }
+
+      .versions :global(.nvp__button[aria-pressed="true"]) {
+        background: color-mix(in oklab, var(--color-text) 18%, transparent);
+        font-weight: 600;
+      }
+
+      .small {
+        font-size: 0.8125rem;
       }
 
       .tags {

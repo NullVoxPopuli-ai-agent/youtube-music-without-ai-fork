@@ -2,26 +2,28 @@ import { tracked } from "@glimmer/tracking";
 import { trackedSet } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 
+import { type SearchKind, type SearchResults, songFromFound } from "#utils/google.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
 
 import type AccountService from "#services/account.ts";
+import type RadioService from "#services/radio.ts";
 import type TilesService from "#services/tiles.ts";
-import type { Found, SearchKind } from "#utils/google.ts";
 
 const KINDS_KEY = "radio-filter/search-kinds";
 
-export const SEARCH_KINDS: readonly SearchKind[] = ["artist", "album", "track"];
+export const SEARCH_KINDS: readonly SearchKind[] = ["track", "artist", "album"];
 
 /**
- * Search on YouTube, with the Data API. Each search costs 100 quota units,
- * so a search runs only when the user asks, not when a checkbox changes.
+ * Music search, with the Data API. Songs and artists cost 100 quota units together,
+ * and albums 100 more, so a search runs only when the user asks, not when a checkbox changes.
  */
 export default class SearchService extends Service {
   @service declare account: AccountService;
+  @service declare radio: RadioService;
   @service declare tiles: TilesService;
 
   @tracked query = "";
-  @tracked results: Promise<Found[]> | undefined;
+  @tracked results: Promise<SearchResults> | undefined;
 
   /**
    * What the next search looks for.
@@ -61,6 +63,14 @@ export default class SearchService extends Service {
     this.searched = kinds;
     this.results = this.account
       .ensureSignedIn()
-      .then(() => this.account.search(query.trim(), kinds));
+      .then(() => this.account.search(query.trim(), kinds))
+      .then((results) => {
+        /**
+         * The rows show these songs with no lookup.
+         */
+        this.radio.know(results.songs.map(songFromFound));
+
+        return results;
+      });
   };
 }

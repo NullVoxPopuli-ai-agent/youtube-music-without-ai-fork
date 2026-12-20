@@ -15,7 +15,7 @@ export class UpNext extends Component {
   @service declare radio: RadioService;
 
   /**
-   * The positions in the playlist, so a click can play a song.
+   * The positions in the queue, so a click can play a song.
    */
   get upNext() {
     const start = this.radio.index + 1;
@@ -48,7 +48,7 @@ export class UpNext extends Component {
           {{/each}}
         </ol>
       {{else}}
-        <p class="empty">The mix shows here when it loads.</p>
+        <p class="empty">Songs that play next show here.</p>
       {{/if}}
     </div>
 

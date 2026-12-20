@@ -41,15 +41,12 @@ export class SearchResults extends Component {
       : undefined;
   }
 
-  /**
-   * Albums include the other playlists, because many albums on YouTube are plain playlists.
-   */
   of = (kind: SearchKind): Found[] => {
-    const found = this.state?.resolved ?? [];
+    const results = this.state?.resolved;
 
-    return found.filter((item) =>
-      kind === "album" ? item.kind === "album" || item.kind === "playlist" : item.kind === kind,
-    );
+    if (!results) return [];
+
+    return kind === "track" ? results.songs : kind === "album" ? results.albums : results.artists;
   };
 
   submit = (event: SubmitEvent) => {
@@ -93,7 +90,10 @@ export class SearchResults extends Component {
           />
           <Button type="submit" @variant="primary">Search</Button>
         </div>
-        <p class="note">Each search uses 100 of the 10,000 YouTube quota units of the day.</p>
+        <p class="note">
+          Songs and artists use 100 of the 10,000 YouTube quota units of the day, and albums 100
+          more.
+        </p>
       </form>
 
       {{#if this.state.isLoading}}

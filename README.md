@@ -17,39 +17,47 @@ Open it: https://music.nullvoxpopuli.com
 
 ## How to use it
 
-You can search, or paste a link:
+Start music in one of these ways:
 
-1. Find a song on [YouTube Music](https://music.youtube.com).
-2. Copy the link of the song.
-3. Paste the link into the box in "Start a radio".
-4. Click "Start".
+- Type in the search box at the top, then click "Play" on a song.
+- On Home, click a song under "Play again", "From your liked songs" or "Top music videos".
+- Paste a song link from [YouTube Music](https://music.youtube.com) into the box on Home, then click "Start".
+
+The radio plays that song, then songs like it.
 
 ## The parts of the screen
 
-- Now playing: the song that plays now. Before a song plays, it says "Nothing is playing". It has a bar that shows the time. Drag the bar to go to another part of the song. The buttons are thumbs down, back, pause, next and thumbs up. A thumbs down also skips the song.
-- Start a radio: the box for the song link.
+- Now playing: the song that plays now. It has a bar that shows the time. Drag the bar to go to another part of the song. The buttons are thumbs down, back, pause, next, thumbs up and ⋮. A thumbs down also skips the song.
+- Song and Video, above the title: "Song" plays the plain audio version, which sometimes sounds better. "Video" plays the music video.
+- Home: the box for a song link, and songs to start from.
 - Up next: the songs that come next. A red label means that the radio will skip the song.
 
-The search box at the top finds artists, albums and songs on YouTube. The results show in a Search box, with a "Play" button on each one. Check or uncheck Artists, Albums and Songs to choose what to look for.
+The buttons at the top show and hide boxes:
 
-The buttons at the top show more boxes:
+- The house: Home.
+- The list: Up next.
+- The music library: a menu for your Playlists, Liked songs and Artists. Each one is its own box.
+- The clock: History, the songs that played in this browser.
+- The list with an x: the songs that the radio skipped.
+- The bar chart: how many songs the radio skipped, and the artists that it skipped most.
+- The sliders: Settings, how sure Zoundhub must be before the radio skips an artist.
 
-- The music library button shows your library: your playlists, the songs you gave a thumbs up, and the artists that you follow.
+"Autoplay" at the top: when it is on and the songs run out, the radio keeps playing similar songs. When it is off, the music stops there.
 
-- The clock button shows the songs that the radio skipped.
-- The bar chart button shows how many songs the radio skipped, and the artists that it skipped most.
-- The sliders button shows the settings: how sure Zoundhub must be before the radio skips an artist.
+Search finds music only: songs, artists and albums. Check or uncheck Songs, Artists and Albums in the Search box to choose what to look for.
 
 On a computer, you can drag a box by its title to move it. You can drag the line between two boxes to make one bigger.
 
 ## If a song sounds like AI
 
-Each song in a list has two buttons:
+Each song in a list has a flag and a ⋮ button:
 
-- The flag marks the song as "Suspected AI". The song still plays. The flag is a note for you. For the song that plays now, the flag is the "AI?" button on the top right corner of the video.
-- The thumbs down tells YouTube that you do not like the song. The radio then skips it.
+- The flag marks the song as "Suspected AI". The song still plays. The flag is a note for you.
+- The ⋮ menu has thumbs up, thumbs down, the flag, "Start radio", "Add to playlist…", "Copy YouTube Music link", "Copy YouTube link" and "Open in YouTube Music".
 
-The ⋮ button opens a menu with more actions: thumbs up, thumbs down, the flag, "Add to playlist…" and "Open in YouTube Music". The song that plays now has this menu too.
+A thumbs down tells YouTube that you do not like the song, and the radio skips it.
+
+The radio skips AI songs before they load. When many AI songs come one after another, it goes past all of them at once.
 
 <p>
   <img src="docs/screenshots/phone-now-playing-light.png" alt="Now playing on a phone, light mode" width="200">
