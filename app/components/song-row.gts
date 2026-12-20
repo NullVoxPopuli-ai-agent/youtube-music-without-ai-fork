@@ -3,6 +3,7 @@ import { service } from "@ember/service";
 
 import { Badge } from "nvp.ui/badge";
 
+import { ArtistLink } from "#components/artist-link.gts";
 import { aiLabel } from "#utils/zoundhub.ts";
 
 import type FlagsService from "#services/flags.ts";
@@ -100,7 +101,7 @@ export class SongRow extends Component<Signature> {
       <span class="text">
         {{#if this.song}}
           <span class="title">{{this.song.title}}</span>
-          <span class="author">{{this.song.author}}</span>
+          <span class="author"><ArtistLink @song={{this.song}} /></span>
         {{else}}
           <span class="title muted">Looking up…</span>
         {{/if}}

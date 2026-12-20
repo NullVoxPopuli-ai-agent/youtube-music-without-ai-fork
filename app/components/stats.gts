@@ -2,6 +2,8 @@ import Component from "@glimmer/component";
 import { cached } from "@glimmer/tracking";
 import { service } from "@ember/service";
 
+import { ArtistLink } from "#components/artist-link.gts";
+
 import type RatingsService from "#services/ratings.ts";
 import type SkipsService from "#services/skips.ts";
 import type { ZoundhubArtist } from "#utils/zoundhub.ts";
@@ -90,11 +92,13 @@ export class Stats extends Component {
         <ol class="artists">
           {{#each this.stats.topArtists as |top|}}
             <li>
+              <ArtistLink @artist={{hash name=top.artist.name}} />
               <a
+                class="zoundhub"
                 href="https://zoundhub.com/artist/{{top.artist.slug}}"
                 target="_blank"
                 rel="noopener noreferrer"
-              >{{top.artist.name}}</a>
+              >on Zoundhub</a>
               <span class="muted">{{count top.songs}}</span>
             </li>
           {{/each}}

@@ -4,6 +4,7 @@ import { service } from "@ember/service";
 import { Badge } from "nvp.ui/badge";
 import { Button } from "nvp.ui/button";
 
+import { ArtistLink } from "#components/artist-link.gts";
 import { aiLabel } from "#utils/zoundhub.ts";
 
 import type BlocklistService from "#services/blocklist.ts";
@@ -47,6 +48,15 @@ export class FoundRow extends Component<Signature> {
     return this.blocklist.find({ author: name, title: "" });
   }
 
+  /**
+   * An album list belongs to its artist's " - Topic" channel.
+   */
+  get artistOfAlbum() {
+    const { found } = this.args;
+
+    return { name: found.channel.replace(/\s+-\s+Topic$/i, ""), topicId: found.channelId };
+  }
+
   get blocked() {
     return this.listed ? this.blocklist.blocks(this.listed) : false;
   }
@@ -73,7 +83,13 @@ export class FoundRow extends Component<Signature> {
         {{/if}}
         <span class="sub">
           {{kindLabel @found.kind}}
-          {{#unless (eq @found.kind "artist")}}· {{@found.channel}}{{/unless}}
+          {{#if (eq @found.kind "album")}}
+            ·
+            <ArtistLink @artist={{this.artistOfAlbum}} />
+          {{else}}{{#unless (eq @found.kind "artist")}}
+              ·
+              {{@found.channel}}
+            {{/unless}}{{/if}}
         </span>
       </span>
       {{#if this.blocked}}
@@ -123,17 +139,24 @@ export class FoundRow extends Component<Signature> {
         white-space: nowrap;
       }
 
+      /**
+       * A button that looks like a link: it opens the artist or the album in its tile.
+       */
       .open {
         padding: 0;
         border: 0;
         background: none;
         color: inherit;
+        font: inherit;
         text-align: start;
+        text-decoration: underline;
+        text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+        text-underline-offset: 0.15em;
         cursor: pointer;
       }
 
       .open:hover {
-        text-decoration: underline;
+        text-decoration-color: currentColor;
       }
 
       .sub {

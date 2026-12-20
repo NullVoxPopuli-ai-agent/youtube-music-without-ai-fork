@@ -4,6 +4,7 @@ import { service } from "@ember/service";
 import { Badge } from "nvp.ui/badge";
 import { Button } from "nvp.ui/button";
 
+import { ArtistLink } from "#components/artist-link.gts";
 import { SongActions } from "#components/song-actions.gts";
 import { aiLabel } from "#utils/zoundhub.ts";
 
@@ -31,7 +32,7 @@ export class SkipHistory extends Component {
                   {{entry.song.title}}
                 </a>
                 <span class="author">
-                  {{entry.song.author}}
+                  <ArtistLink @song={{entry.song}} />
                   · on Zoundhub as
                   <a
                     href="https://zoundhub.com/artist/{{entry.artist.slug}}"

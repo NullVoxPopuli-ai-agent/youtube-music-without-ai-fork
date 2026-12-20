@@ -4,6 +4,7 @@ import { service } from "@ember/service";
 import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { ArtistLink } from "#components/artist-link.gts";
 import { FoundRow } from "#components/found-row.gts";
 import { SongActions } from "#components/song-actions.gts";
 import { SongRow } from "#components/song-row.gts";
@@ -235,22 +236,13 @@ export class AlbumView extends Component {
     if (list) this.radio.playList(list);
   };
 
-  openArtist = () => {
-    const artist = this.browse.album?.artist;
-
-    if (artist) this.browse.openArtist(artist);
-  };
-
   <template>
     <div class="view" data-test-album>
       <div class="head">
         <div>
           <h3>{{this.browse.album.title}}</h3>
           {{#if this.browse.album.artist}}
-            <Button
-              @variant="bare"
-              @onClick={{this.openArtist}}
-            >{{this.browse.album.artist.name}}</Button>
+            <p class="by"><ArtistLink @artist={{this.browse.album.artist}} /></p>
           {{/if}}
         </div>
         <Button @variant="primary" @onClick={{this.playAlbum}} data-test-play-album>Play album</Button>
@@ -286,6 +278,10 @@ export class AlbumView extends Component {
       }
 
       h3 {
+        margin: 0;
+      }
+
+      .by {
         margin: 0;
       }
 

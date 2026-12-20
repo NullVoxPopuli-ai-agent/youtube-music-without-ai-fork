@@ -7,6 +7,7 @@ import { Badge } from "nvp.ui/badge";
 import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { ArtistLink } from "#components/artist-link.gts";
 import { Scrubber } from "#components/scrubber.gts";
 import { SongMenu } from "#components/song-menu.gts";
 import { WIDE } from "#utils/youtube.ts";
@@ -186,7 +187,7 @@ export class NowPlaying extends Component {
             <p class="error small" role="alert">{{this.switchError}}</p>
           {{/if}}
           <p class="title" data-test-now-title>{{this.song.title}}</p>
-          <p class="author">{{this.song.author}}</p>
+          <p class="author"><ArtistLink @song={{this.song}} /></p>
         {{else if this.radio.current}}
           <p class="title muted">Looking up…</p>
         {{/if}}

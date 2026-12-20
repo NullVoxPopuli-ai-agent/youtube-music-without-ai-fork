@@ -1,3 +1,5 @@
+import { ArtistLink } from "#components/artist-link.gts";
+
 import type { TOC } from "@ember/component/template-only";
 import type { Song } from "#utils/youtube.ts";
 
@@ -5,18 +7,20 @@ import type { Song } from "#utils/youtube.ts";
  * A song on a shelf of the Home tile. A click starts a radio from it.
  */
 export const SongCard: TOC<{
-  Element: HTMLButtonElement;
+  Element: HTMLDivElement;
   Args: { song: Song; onPlay: (id: string) => void };
 }> = <template>
-  <button type="button" class="card" {{on "click" (fn @onPlay @song.id)}} ...attributes>
-    {{#if @song.thumbnail}}
-      <img class="art" src={{@song.thumbnail}} alt="" loading="lazy" />
-    {{else}}
-      <span class="art"></span>
-    {{/if}}
-    <span class="title">{{@song.title}}</span>
-    <span class="author">{{@song.author}}</span>
-  </button>
+  <div class="card" ...attributes>
+    <button type="button" class="play" {{on "click" (fn @onPlay @song.id)}}>
+      {{#if @song.thumbnail}}
+        <img class="art" src={{@song.thumbnail}} alt="" loading="lazy" />
+      {{else}}
+        <span class="art"></span>
+      {{/if}}
+      <span class="title">{{@song.title}}</span>
+    </button>
+    <span class="author"><ArtistLink @song={{@song}} /></span>
+  </div>
 
   <style scoped>
     .card {
@@ -24,6 +28,12 @@ export const SongCard: TOC<{
       align-content: start;
       gap: var(--gap-1);
       inline-size: 9rem;
+      flex: none;
+    }
+
+    .play {
+      display: grid;
+      gap: var(--gap-1);
       padding: 0;
       border: 0;
       background: none;
@@ -41,7 +51,7 @@ export const SongCard: TOC<{
       background: color-mix(in oklab, var(--color-text) 10%, transparent);
     }
 
-    .card:hover .title {
+    .play:hover .title {
       text-decoration: underline;
     }
 
