@@ -6,7 +6,7 @@ import { waitForPromise } from "@ember/test-waiters";
 import { ListReader } from "#utils/list-reader.ts";
 import { PARAMS } from "#utils/params.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
-import { aspectOf, mixOf, type Song, songOf } from "#utils/youtube.ts";
+import { aspectOf, mixOf, type Song, songOf, WIDE } from "#utils/youtube.ts";
 
 import type BlocklistService from "#services/blocklist.ts";
 import type HistoryService from "#services/history.ts";
@@ -537,10 +537,16 @@ export default class RadioService extends Service {
     this.#clock = undefined;
   }
 
+  /**
+   * The shape of the player for a video: from its thumbnail of the original shape, or else
+   * square for a song version, whose video is its square cover, and 16:9 for anything else.
+   */
   async #loadAspect(id: string) {
     if (this.aspects.has(id)) return;
 
-    this.aspects.set(id, await aspectOf(id));
+    const [aspect, song] = await Promise.all([aspectOf(id), this.#lookupSong(id)]);
+
+    this.aspects.set(id, aspect ?? (song && isSongVersion(song) ? 1 : WIDE));
   }
 
   /**
