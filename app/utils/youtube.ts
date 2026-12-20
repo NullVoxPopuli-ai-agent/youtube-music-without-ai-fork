@@ -129,3 +129,35 @@ declare global {
     onYouTubeIframeAPIReady?: () => void;
   }
 }
+
+/**
+ * Width divided by height, for wide videos and for anything that this cannot tell.
+ */
+export const WIDE = 16 / 9;
+
+const aspects = new Map<string, Promise<number>>();
+
+/**
+ * The shape of a video, as width divided by height, so that a vertical video gets a tall player.
+ *
+ * Neither the IFrame API nor oEmbed gives the shape. The `oar2.jpg` thumbnail
+ * ("original aspect ratio") has it, but YouTube does not document it.
+ * Without it, YouTube sends a 120 × 90 placeholder, and the shape stays `WIDE`.
+ */
+export function aspectOf(id: string): Promise<number> {
+  let aspect = aspects.get(id);
+
+  if (!aspect) {
+    aspect = new Promise((resolve) => {
+      const image = new Image();
+
+      image.onload = () =>
+        resolve(image.naturalWidth > 120 ? image.naturalWidth / image.naturalHeight : WIDE);
+      image.onerror = () => resolve(WIDE);
+      image.src = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/oar2.jpg`;
+    });
+    aspects.set(id, aspect);
+  }
+
+  return aspect;
+}

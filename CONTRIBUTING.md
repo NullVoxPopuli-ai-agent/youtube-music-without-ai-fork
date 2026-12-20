@@ -67,6 +67,7 @@ Each like or dislike costs 50 of the 10,000 quota units that the project gets ea
 
 - On a wide screen, the tiles are an nvp.ui `TileTree`. The layout is saved under `radio-filter/layout`.
 - On a narrow screen, the tiles stack in one column.
+- The player box takes the shape of the video, so a vertical video gets a tall box, up to 60% of the screen height. The shape comes from the `oar2.jpg` thumbnail ("original aspect ratio"), because the IFrame API and oEmbed do not give it. YouTube does not document that thumbnail. Without it, the box is 16:9.
 - The tiles move their content in the page, and an iframe that moves loads again. So the YouTube player is outside the tiles, and CSS anchor positioning puts it over the screen of the Now playing tile (`anchor-name: --radio-screen`).
 
 ## Screenshots

@@ -1,11 +1,13 @@
 import Component from "@glimmer/component";
 import { tracked } from "@glimmer/tracking";
 import { service } from "@ember/service";
+import { trustHTML } from "@ember/template";
 
 import { Badge } from "nvp.ui/badge";
 import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { aspectOf, WIDE } from "#utils/youtube.ts";
 import PauseIcon from "~icons/material-symbols/pause-rounded";
 import PlayIcon from "~icons/material-symbols/play-arrow-rounded";
 import NextIcon from "~icons/material-symbols/skip-next-rounded";
@@ -49,6 +51,16 @@ export class NowPlaying extends Component {
 
   get artist() {
     return this.state?.resolved?.artist;
+  }
+
+  /**
+   * The player box takes the shape of the video, so a vertical video is not a thin strip.
+   */
+  get screenStyle() {
+    const id = this.radio.current;
+    const aspect = id ? (getPromiseState(aspectOf(id)).resolved ?? WIDE) : WIDE;
+
+    return trustHTML(`--screen-aspect: ${aspect}`);
   }
 
   get lastSkipped() {
@@ -108,7 +120,7 @@ export class NowPlaying extends Component {
 
   <template>
     <div class="now" data-test-now-playing>
-      <div class="screen">
+      <div class="screen" style={{this.screenStyle}} data-test-screen>
         {{#unless this.radio.seed}}
           <p class="hint">Paste a song link in "Start a radio".</p>
         {{/unless}}
@@ -226,9 +238,12 @@ export class NowPlaying extends Component {
         z-index: 1;
         display: grid;
         place-content: center;
-        aspect-ratio: 16 / 9;
-        inline-size: 100%;
-        max-block-size: 60dvh;
+        justify-self: center;
+        aspect-ratio: var(--screen-aspect);
+        /**
+         * A vertical video gets narrower, not taller than this height.
+         */
+        inline-size: min(100%, calc(60dvh * var(--screen-aspect)));
         border-radius: var(--radius);
         background: color-mix(in oklab, var(--color-page-background), var(--color-text) 10%);
       }
