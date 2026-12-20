@@ -7,8 +7,14 @@ import type BlocklistService from "#services/blocklist.ts";
 
 const numbers = new Intl.NumberFormat();
 
+const dates = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
 function count(value: number) {
   return numbers.format(value);
+}
+
+function date(value: string) {
+  return dates.format(new Date(value));
 }
 
 const RATINGS = [
@@ -27,6 +33,12 @@ export class ListSettings extends Component {
 
   get state() {
     return getPromiseState(this.blocklist.list);
+  }
+
+  get update() {
+    const { update } = this.blocklist;
+
+    return update ? getPromiseState(update) : undefined;
   }
 
   change = (event: Event) => {
@@ -54,10 +66,18 @@ export class ListSettings extends Component {
         {{#if this.state.isLoading}}
           Loading the Zoundhub list…
         {{else if this.state.error}}
-          The Zoundhub list did not load. The radio plays every song.
+          The artist list did not load. The radio plays every song.
         {{else if this.state.resolved}}
           {{count this.state.resolved.total}}
-          artists on the list.
+          artists on the list, from
+          {{date this.state.resolved.updated}}.
+        {{/if}}
+        {{#if this.update.isLoading}}
+          Checking zoundhub.com for a newer list…
+        {{else if this.update.error}}
+          zoundhub.com did not answer, so the radio uses the list in the app.
+        {{else if (eq this.update.resolved "updated")}}
+          zoundhub.com had a newer list, and the radio uses it now.
         {{/if}}
         {{#if this.blocklist.allowed.size}}
           {{this.blocklist.allowed.size}}

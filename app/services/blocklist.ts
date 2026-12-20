@@ -1,11 +1,17 @@
+import { tracked } from "@glimmer/tracking";
 import { trackedSet } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
+import { waitForPromise } from "@ember/test-waiters";
 
+import bundledUrl from "#app/data/zoundhub-artists.json?url";
 import { DEFAULT_MIN_RATING, PARAMS } from "#utils/params.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
 import {
   ArtistIndex,
   artistKey,
+  type BundledList,
+  sameETag,
+  updatedOf,
   ZOUNDHUB_URL,
   type ZoundhubArtist,
   type ZoundhubList,
@@ -14,6 +20,20 @@ import {
 import type UrlStateService from "#services/url-state.ts";
 
 const ALLOWED_KEY = "radio-filter/allowed-artists";
+
+export interface LoadedList {
+  total: number;
+  index: ArtistIndex;
+  /**
+   * The newest change to an artist in the list.
+   */
+  updated: string;
+  etag: string | undefined;
+}
+
+function loaded(artists: ZoundhubArtist[], updated: string, etag: string | undefined): LoadedList {
+  return { total: artists.length, index: new ArtistIndex(artists), updated, etag };
+}
 
 /**
  * Which songs the radio skips: songs by an artist on the Zoundhub list,
@@ -27,20 +47,57 @@ export default class BlocklistService extends Service {
    */
   allowed = trackedSet<string>(readStored<string[]>(ALLOWED_KEY) ?? []);
 
-  list: Promise<{ total: number; index: ArtistIndex; flagged: number }> = this.#load();
+  /**
+   * The copy in this repository first, so the radio works on any host and without zoundhub.com.
+   * `checkForUpdate` replaces it when zoundhub.com has a newer list.
+   */
+  @tracked list: Promise<LoadedList> = this.#loadBundled();
 
-  async #load() {
+  /**
+   * - `current`: the list in use is the newest
+   * - `updated`: zoundhub.com had a newer list, and the radio uses it now
+   */
+  @tracked update: Promise<"current" | "updated"> | undefined;
+
+  checkForUpdate() {
+    this.update ??= waitForPromise(this.#checkForUpdate());
+  }
+
+  async #loadBundled(): Promise<LoadedList> {
+    const response = await fetch(bundledUrl);
+
+    if (!response.ok) throw new Error(`The artist list did not load (${response.status}).`);
+
+    const data = (await response.json()) as BundledList;
+
+    return loaded(data.artists, data.updated, data.etag);
+  }
+
+  /**
+   * The browser keeps the last download, and asks zoundhub.com for the list only if it changed.
+   */
+  async #checkForUpdate(): Promise<"current" | "updated"> {
+    const bundled = await this.list;
     const response = await fetch(ZOUNDHUB_URL);
 
-    if (!response.ok) throw new Error(`The Zoundhub list did not load (${response.status}).`);
+    if (!response.ok) throw new Error(`zoundhub.com answered ${response.status}.`);
+
+    const etag = response.headers.get("etag");
+
+    if (sameETag(etag, bundled.etag)) {
+      await response.body?.cancel();
+
+      return "current";
+    }
 
     const data = (await response.json()) as ZoundhubList;
+    const updated = updatedOf(data);
 
-    return {
-      total: data.total,
-      index: new ArtistIndex(data.artists),
-      flagged: data.artists.filter((artist) => artist.rating >= DEFAULT_MIN_RATING).length,
-    };
+    if (updated <= bundled.updated) return "current";
+
+    this.list = Promise.resolve(loaded(data.artists, updated, etag ?? undefined));
+
+    return "updated";
   }
 
   get minRating(): number {

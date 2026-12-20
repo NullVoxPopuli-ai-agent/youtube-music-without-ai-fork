@@ -4,6 +4,15 @@
 export const ZOUNDHUB_URL = "/zoundhub/data/artists-all.json";
 
 /**
+ * Compression makes the ETag weak (`W/"…"`), with the same value in the quotes.
+ */
+export function sameETag(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+
+  return a.replace(/^W\//, "") === b.replace(/^W\//, "");
+}
+
+/**
  * One artist in the Zoundhub list.
  *
  * `rating` is Zoundhub's own score, from 1 to 5.
@@ -16,9 +25,39 @@ export interface ZoundhubArtist {
   rating: number;
 }
 
+/**
+ * The list on zoundhub.com. Each artist has more fields than the app reads.
+ */
 export interface ZoundhubList {
   total: number;
+  artists: (ZoundhubArtist & { updated: string })[];
+}
+
+/**
+ * The copy of the list in this repository, from `pnpm update:zoundhub`.
+ */
+export interface BundledList {
+  source: string;
+  etag?: string;
+  /**
+   * The newest change to an artist in the list.
+   */
+  updated: string;
+  total: number;
   artists: ZoundhubArtist[];
+}
+
+/**
+ * The newest change to an artist in a list from zoundhub.com.
+ */
+export function updatedOf(list: ZoundhubList): string {
+  let latest = "";
+
+  for (const artist of list.artists) {
+    if (artist.updated > latest) latest = artist.updated;
+  }
+
+  return latest;
 }
 
 /**

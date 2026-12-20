@@ -48,7 +48,10 @@ export default class RadioService extends Service {
    */
   unplayable = trackedSet<string>();
 
-  #matches = new Map<string, Promise<Match>>();
+  /**
+   * A match is good for one list. A newer list from `checkForUpdate` looks the artists up again.
+   */
+  #matches = new Map<string, { list: unknown; match: Promise<Match> }>();
   #lastPlayed: string | undefined;
 
   get seed(): string | undefined {
@@ -137,16 +140,18 @@ export default class RadioService extends Service {
   };
 
   match(id: string): Promise<Match> {
-    let match = this.#matches.get(id);
+    const list = this.blocklist.list;
+    const cached = this.#matches.get(id);
 
-    if (!match) {
-      match = songOf(id).then(async (song) => ({
-        song,
-        artist: song ? await this.blocklist.listedArtist(song) : undefined,
-      }));
-      match.catch(() => this.#matches.delete(id));
-      this.#matches.set(id, match);
-    }
+    if (cached?.list === list) return cached.match;
+
+    const match = songOf(id).then(async (song) => ({
+      song,
+      artist: song ? await this.blocklist.listedArtist(song) : undefined,
+    }));
+
+    match.catch(() => this.#matches.delete(id));
+    this.#matches.set(id, { list, match });
 
     return match;
   }
