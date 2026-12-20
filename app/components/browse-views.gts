@@ -15,6 +15,11 @@ import type BrowseService from "#services/browse.ts";
 import type { AlbumPage, ArtistPage } from "#services/browse.ts";
 import type RadioService from "#services/radio.ts";
 import type { Found } from "#utils/google.ts";
+import type { Song } from "#utils/youtube.ts";
+
+function songIn(known: Map<string, Song>, id: string) {
+  return known.get(id);
+}
 
 function messageOf(error: { original?: unknown } | null | undefined) {
   return error
@@ -25,11 +30,13 @@ function messageOf(error: { original?: unknown } | null | undefined) {
 /**
  * Song rows with Play and the ⋮ menu. Play plays the song now, and then the queue goes on.
  */
-const SongList: TOC<{ Args: { ids: readonly string[]; radio: RadioService } }> = <template>
+const SongList: TOC<{
+  Args: { ids: readonly string[]; known: Map<string, Song>; radio: RadioService };
+}> = <template>
   <ul class="list">
     {{#each @ids key="@identity" as |id|}}
       <li>
-        <SongRow @id={{id}} as |skipped|>
+        <SongRow @id={{id}} @song={{songIn @known id}} as |skipped|>
           <span class="controls">
             {{#if skipped}}
               <span class="play"></span>
@@ -160,7 +167,7 @@ export class ArtistView extends Component<{ Args: { page: ArtistPage } }> {
                 this.songs.error
               }}</p>
           {{else if this.songs.resolved}}
-            <SongList @ids={{this.songs.resolved}} @radio={{this.radio}} />
+            <SongList @ids={{this.songs.resolved}} @known={{@page.known}} @radio={{this.radio}} />
           {{/if}}
         </section>
 
@@ -173,7 +180,11 @@ export class ArtistView extends Component<{ Args: { page: ArtistPage } }> {
             {{#if this.videos.isLoading}}
               <p class="note">Loading…</p>
             {{else if this.videos.resolved}}
-              <SongList @ids={{this.videos.resolved}} @radio={{this.radio}} />
+              <SongList
+                @ids={{this.videos.resolved}}
+                @known={{@page.known}}
+                @radio={{this.radio}}
+              />
             {{/if}}
           </section>
         {{/if}}
@@ -280,7 +291,7 @@ export class AlbumView extends Component<{ Args: { page: AlbumPage } }> {
       {{else if this.songs.error}}
         <p class="error" role="alert">{{messageOf this.songs.error}}</p>
       {{else if this.songs.resolved}}
-        <SongList @ids={{this.songs.resolved}} @radio={{this.radio}} />
+        <SongList @ids={{this.songs.resolved}} @known={{@page.known}} @radio={{this.radio}} />
       {{/if}}
     </div>
 

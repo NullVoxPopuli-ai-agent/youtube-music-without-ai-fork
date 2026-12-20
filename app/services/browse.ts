@@ -9,6 +9,7 @@ import { readStored, writeStored } from "#utils/storage.ts";
 import type AccountService from "#services/account.ts";
 import type RadioService from "#services/radio.ts";
 import type VersionsService from "#services/versions.ts";
+import type { Song } from "#utils/youtube.ts";
 
 export interface ArtistRef {
   name: string;
@@ -46,10 +47,29 @@ function sameTitle(a: string, b: string): boolean {
 const TOPICS_KEY = "radio-filter/topic-channels";
 const PAGES_KEY = "radio-filter/browse-pages";
 
-type StoredPage = { kind: "artist"; ref: ArtistRef } | { kind: "album"; ref: AlbumRef };
+/**
+ * What a tile showed, so a reload shows it again without a call to YouTube.
+ */
+interface ArtistSaved {
+  albums: Found[];
+  songs: Song[];
+  videos?: Song[];
+}
+
+interface AlbumSaved {
+  songs: Song[];
+}
+
+type StoredPage =
+  | { kind: "artist"; ref: ArtistRef; saved?: ArtistSaved }
+  | { kind: "album"; ref: AlbumRef; saved?: AlbumSaved };
+
+function idsOf(songs: readonly Song[]) {
+  return songs.map((song) => song.id);
+}
 
 /**
- * An Artist tile. Its songs load from a click: Open, or Load after a reload.
+ * An Artist tile. Its songs load from a click, and stay after a reload.
  */
 export class ArtistPage {
   readonly kind = "artist";
@@ -61,10 +81,26 @@ export class ArtistPage {
   @tracked songs: Promise<string[]> | undefined;
   @tracked videos: Promise<string[]> | undefined;
 
-  constructor(browse: BrowseService, ref: ArtistRef) {
+  saved: ArtistSaved | undefined;
+
+  /**
+   * The saved songs, for the rows to show before the radio looks them up.
+   */
+  known = new Map<string, Song>();
+
+  constructor(browse: BrowseService, ref: ArtistRef, saved?: ArtistSaved) {
     this.#browse = browse;
     this.ref = ref;
     this.key = ArtistPage.keyOf(ref);
+
+    if (saved) {
+      this.saved = saved;
+      this.albums = Promise.resolve(saved.albums);
+      this.songs = Promise.resolve(idsOf(saved.songs));
+      this.videos = saved.videos ? Promise.resolve(idsOf(saved.videos)) : undefined;
+
+      for (const song of saved.songs.concat(saved.videos ?? [])) this.known.set(song.id, song);
+    }
   }
 
   static keyOf(ref: ArtistRef) {
@@ -94,7 +130,31 @@ export class ArtistPage {
       ref.channelId && ref.channelId !== ref.topicId
         ? browse.read(uploadsOf(ref.channelId))
         : undefined;
+
+    void this.#keep(this.albums, this.songs, this.videos);
   };
+
+  /**
+   * A page that did not load keeps what it had before.
+   */
+  async #keep(
+    albums: Promise<Found[]>,
+    songs: Promise<string[]>,
+    videos: Promise<string[]> | undefined,
+  ) {
+    try {
+      const browse = this.#browse;
+
+      this.saved = {
+        albums: await albums,
+        songs: await browse.songsOf(await songs),
+        videos: videos ? await browse.songsOf(await videos) : undefined,
+      };
+      browse.save();
+    } catch {
+      /* The tile shows the error, and the last saved songs stay for the next reload. */
+    }
+  }
 }
 
 /**
@@ -108,10 +168,24 @@ export class AlbumPage {
 
   @tracked songs: Promise<string[]> | undefined;
 
-  constructor(browse: BrowseService, ref: AlbumRef) {
+  saved: AlbumSaved | undefined;
+
+  /**
+   * The saved songs, for the rows to show before the radio looks them up.
+   */
+  known = new Map<string, Song>();
+
+  constructor(browse: BrowseService, ref: AlbumRef, saved?: AlbumSaved) {
     this.#browse = browse;
     this.ref = ref;
     this.key = AlbumPage.keyOf(ref);
+
+    if (saved) {
+      this.saved = saved;
+      this.songs = Promise.resolve(idsOf(saved.songs));
+
+      for (const song of saved.songs) this.known.set(song.id, song);
+    }
   }
 
   static keyOf(ref: AlbumRef) {
@@ -127,8 +201,20 @@ export class AlbumPage {
   }
 
   load = () => {
-    this.songs = this.#browse.read(this.ref.list);
+    const songs = this.#browse.read(this.ref.list);
+
+    this.songs = songs;
+    void this.#keep(songs);
   };
+
+  async #keep(songs: Promise<string[]>) {
+    try {
+      this.saved = { songs: await this.#browse.songsOf(await songs) };
+      this.#browse.save();
+    } catch {
+      /* The tile shows the error, and the last saved songs stay for the next reload. */
+    }
+  }
 }
 
 export type BrowsePage = ArtistPage | AlbumPage;
@@ -137,19 +223,20 @@ export type BrowsePage = ArtistPage | AlbumPage;
  * The Artist and Album tiles, one per artist and per album, and how a song leads to its artist
  * and its album. Every load starts from a click.
  */
-
 export default class BrowseService extends Service {
   @service declare account: AccountService;
   @service declare radio: RadioService;
   @service declare versions: VersionsService;
 
   /**
-   * The open Artist and Album tiles, in the order that they opened. A reload keeps them,
-   * without their songs.
+   * The open Artist and Album tiles, in the order that they opened, which is also their order
+   * in the saved layout. A reload keeps them with the songs that they showed.
    */
   pages = trackedArray<BrowsePage>(
     (readStored<StoredPage[]>(PAGES_KEY) ?? []).map((page) =>
-      page.kind === "artist" ? new ArtistPage(this, page.ref) : new AlbumPage(this, page.ref),
+      page.kind === "artist"
+        ? new ArtistPage(this, page.ref, page.saved)
+        : new AlbumPage(this, page.ref, page.saved),
     ),
   );
 
@@ -175,7 +262,7 @@ export default class BrowseService extends Service {
     const at = this.pages.indexOf(page);
 
     if (at >= 0) this.pages.splice(at, 1);
-    this.#save();
+    this.save();
   };
 
   #find(key: string) {
@@ -195,17 +282,33 @@ export default class BrowseService extends Service {
       );
     } else {
       this.pages.push(page);
-      this.#save();
+      this.save();
     }
 
     page.load();
   }
 
-  #save() {
+  save() {
     writeStored(
       PAGES_KEY,
-      this.pages.map((page) => ({ kind: page.kind, ref: page.ref })),
+      this.pages.map((page) => ({ kind: page.kind, ref: page.ref, saved: page.saved })),
     );
+  }
+
+  /**
+   * The details of loaded songs, one at a time, so the radio's lookups go first.
+   * A song that YouTube does not describe is left out.
+   */
+  async songsOf(ids: readonly string[]): Promise<Song[]> {
+    const songs: Song[] = [];
+
+    for (const id of ids) {
+      const song = await this.radio.lookupSong(id);
+
+      if (song) songs.push(song);
+    }
+
+    return songs;
   }
 
   /**
@@ -356,10 +459,10 @@ export default class BrowseService extends Service {
       throw new Error(`YouTube listed no songs and no albums for ${artist.name}.`);
     }
 
-    return this.#songsOf(albums.slice(0, ALBUMS_FOR_SONGS));
+    return this.#songsOfAlbums(albums.slice(0, ALBUMS_FOR_SONGS));
   }
 
-  async #songsOf(albums: Found[]): Promise<string[]> {
+  async #songsOfAlbums(albums: Found[]): Promise<string[]> {
     const lists = await readAll(
       this.radio.reader,
       albums.map((album) => album.id),
