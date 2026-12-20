@@ -49,7 +49,7 @@ export class HeaderSearch extends Component {
       }
 
       input {
-        inline-size: min(22rem, 40vw);
+        inline-size: min(18rem, 24vw);
         padding-inline-start: 2rem;
       }
 

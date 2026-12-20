@@ -62,7 +62,7 @@ export class ListReader {
       const timer = window.setTimeout(() => {
         this.#waiting = undefined;
         reject(new Error("YouTube did not give the songs of this list."));
-      }, 15_000);
+      }, 10_000);
 
       this.#waiting = { resolve, reject, timer };
       player.cuePlaylist({ list, listType: "playlist" });
@@ -80,11 +80,30 @@ export class ListReader {
     const ids = event.target.getPlaylist() ?? [];
     const key = ids.join();
 
-    if (ids.length === 0 || key === this.#last) return;
+    if (ids.length === 0) return;
 
-    this.#last = key;
     this.#waiting = undefined;
     window.clearTimeout(waiting.timer);
+
+    /**
+     * When YouTube cannot load a list, the player keeps the last one, and reports it again.
+     */
+    if (key === this.#last) {
+      waiting.reject(new Error("YouTube could not load this list."));
+
+      return;
+    }
+
+    this.#last = key;
     waiting.resolve(ids);
   }
+}
+
+/**
+ * The songs of several lists. A list that YouTube cannot load gives no songs, and the others stay.
+ */
+export async function readAll(reader: ListReader, lists: readonly string[]): Promise<string[][]> {
+  const read = await Promise.allSettled(lists.map((list) => reader.read(list)));
+
+  return read.map((result) => (result.status === "fulfilled" ? result.value : []));
 }

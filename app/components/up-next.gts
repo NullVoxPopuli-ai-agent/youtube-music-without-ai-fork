@@ -31,7 +31,6 @@ export class UpNext extends Component {
             <li>
               <SongRow @id={{item.id}} as |skipped|>
                 <span class="controls">
-                  <SongActions @id={{item.id}} @flag={{true}} />
                   {{#if skipped}}
                     {{! Keeps the buttons in line with the rows that have Play. }}
                     <span class="play"></span>
@@ -42,6 +41,7 @@ export class UpNext extends Component {
                       @onClick={{fn this.radio.playAt item.index}}
                     >Play</Button>
                   {{/if}}
+                  <SongActions @id={{item.id}} />
                 </span>
               </SongRow>
             </li>

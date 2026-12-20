@@ -5,6 +5,7 @@ import { service } from "@ember/service";
 import { InlineConfirmButton } from "nvp.ui/inline-confirm-button";
 import { Tile, TileTree } from "nvp.ui/tile-tree";
 
+import { AlbumView, ArtistView } from "#components/browse-views.gts";
 import { Home } from "#components/home.gts";
 import { LibrarySection } from "#components/library-section.gts";
 import { ListSettings } from "#components/list-settings.gts";
@@ -26,6 +27,8 @@ type Pane = "now-playing" | OptionalTile;
 
 const TITLES: Record<OptionalTile, string> = {
   search: "Search",
+  artist: "Artist",
+  album: "Album",
   home: "Home",
   "up-next": "Up next",
   playlists: "Playlists",
@@ -184,6 +187,10 @@ const PaneTile: TOC<{
     >
       {{#if (eq @pane "search")}}
         <SearchResults />
+      {{else if (eq @pane "artist")}}
+        <ArtistView />
+      {{else if (eq @pane "album")}}
+        <AlbumView />
       {{else if (eq @pane "home")}}
         <Home />
       {{else if (eq @pane "up-next")}}

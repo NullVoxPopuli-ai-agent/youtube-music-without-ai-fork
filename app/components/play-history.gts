@@ -37,7 +37,6 @@ export class PlayHistory extends Component {
               <SongRow @id={{entry.song.id}} @song={{entry.song}} as |skipped|>
                 <span class="controls">
                   <span class="when">{{when entry.at}}</span>
-                  <SongActions @id={{entry.song.id}} />
                   {{#if skipped}}
                     <span class="play"></span>
                   {{else}}
@@ -47,6 +46,7 @@ export class PlayHistory extends Component {
                       @onClick={{fn this.radio.start entry.song.id}}
                     >Play</Button>
                   {{/if}}
+                  <SongActions @id={{entry.song.id}} />
                 </span>
               </SongRow>
             </li>

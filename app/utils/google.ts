@@ -252,6 +252,10 @@ export interface SearchResults {
   songs: Found[];
   albums: Found[];
   artists: Found[];
+  /**
+   * Song versions from the albums that the search found, by id, when the search found few.
+   */
+  albumSongs?: string[];
 }
 
 /**
@@ -320,7 +324,7 @@ export function searchMusic(token: string, query: string): Promise<Found[]> {
   return searchItems(token, { q: query, type: "video", videoCategoryId: MUSIC_CATEGORY });
 }
 
-async function searchItems(token: string, query: Record<string, string>): Promise<Found[]> {
+export async function searchItems(token: string, query: Record<string, string>): Promise<Found[]> {
   const params = new URLSearchParams({ part: "snippet", maxResults: "25", ...query });
   const body = await getJson<{ items?: ApiItem[] }>(
     token,
@@ -416,7 +420,100 @@ export function uploadsOf(channelId: string): string {
  * A song from a search or the library, in the shape of the radio's songs.
  */
 export function songFromFound(found: Found): Song {
-  return { id: found.id, title: found.title, author: found.channel, thumbnail: found.thumbnail };
+  return {
+    id: found.id,
+    title: found.title,
+    author: found.channel,
+    thumbnail: found.thumbnail,
+    channelId: found.channelId || undefined,
+  };
+}
+
+export interface VideoDetails {
+  channelId: string;
+  channelTitle: string;
+  description: string;
+}
+
+/**
+ * The channel and description of a video. It costs 1 quota unit.
+ */
+export async function videoDetails(token: string, id: string): Promise<VideoDetails | undefined> {
+  const body = await getJson<{
+    items?: { snippet: { channelId: string; channelTitle: string; description?: string } }[];
+  }>(
+    token,
+    `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${encodeURIComponent(id)}`,
+    "the song",
+  );
+  const snippet = body.items?.[0]?.snippet;
+
+  return snippet
+    ? {
+        channelId: snippet.channelId,
+        channelTitle: snippet.channelTitle,
+        description: snippet.description ?? "",
+      }
+    : undefined;
+}
+
+/**
+ * The playlists of a channel. For an artist's " - Topic" channel, these are its albums and singles.
+ * It costs 1 quota unit.
+ */
+export async function channelPlaylists(token: string, channelId: string): Promise<Found[]> {
+  const params = new URLSearchParams({ part: "snippet", channelId, maxResults: "50" });
+  const body = await getJson<{
+    items?: {
+      id: string;
+      snippet: ApiItem["snippet"];
+    }[];
+  }>(token, `https://www.googleapis.com/youtube/v3/playlists?${params}`, "the albums");
+
+  return (body.items ?? []).flatMap(
+    (item) =>
+      foundOf({ id: { kind: "youtube#playlist", playlistId: item.id }, snippet: item.snippet }) ??
+      [],
+  );
+}
+
+/**
+ * Album lists for a text, kept to the ones that YouTube made (`OLAK5uy_`). It costs 100 quota units.
+ * Their channel is the artist's " - Topic" channel, which has the song versions.
+ */
+export async function searchAlbums(token: string, query: string): Promise<Found[]> {
+  return (await searchItems(token, { q: query, type: "playlist" })).filter(
+    (found) => found.kind === "album",
+  );
+}
+
+/**
+ * The " - Topic" channel of an artist, by name. It costs 100 quota units.
+ */
+export async function findTopicChannel(token: string, name: string): Promise<string | undefined> {
+  const found = await searchItems(token, { q: `${name} - Topic`, type: "channel" });
+  const wanted = `${name} - Topic`.toLocaleLowerCase();
+
+  return found.find((channel) => channel.title.toLocaleLowerCase() === wanted)?.channelId;
+}
+
+/**
+ * The album of a song version, from its description:
+ *
+ *   Provided to YouTube by …
+ *
+ *   Song · Artist
+ *
+ *   Album
+ *
+ *   ℗ …
+ */
+export function albumOfDescription(description: string): string | undefined {
+  const paragraphs = description.split(/\n\s*\n/).map((paragraph) => paragraph.trim());
+  const at = paragraphs.findIndex((paragraph) => paragraph.includes(" · "));
+  const album = at >= 0 ? paragraphs[at + 1] : undefined;
+
+  return album && !album.startsWith("℗") && !album.includes("\n") ? album : undefined;
 }
 
 /**

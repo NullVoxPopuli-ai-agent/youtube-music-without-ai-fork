@@ -20,6 +20,10 @@ interface Signature {
   Args: {
     found: Found;
     onPlay: () => void;
+    /**
+     * Opens the artist or the album in its tile.
+     */
+    onOpen?: () => void;
   };
 }
 
@@ -55,7 +59,18 @@ export class FoundRow extends Component<Signature> {
         <span class="thumb"></span>
       {{/if}}
       <span class="text">
-        <span class="title">{{@found.title}}</span>
+        {{#if @onOpen}}
+          <button
+            type="button"
+            class="title open"
+            {{on "click" @onOpen}}
+            data-test-open={{@found.id}}
+          >
+            {{@found.title}}
+          </button>
+        {{else}}
+          <span class="title">{{@found.title}}</span>
+        {{/if}}
         <span class="sub">
           {{kindLabel @found.kind}}
           {{#unless (eq @found.kind "artist")}}· {{@found.channel}}{{/unless}}
@@ -106,6 +121,19 @@ export class FoundRow extends Component<Signature> {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+
+      .open {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        text-align: start;
+        cursor: pointer;
+      }
+
+      .open:hover {
+        text-decoration: underline;
       }
 
       .sub {

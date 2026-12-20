@@ -59,14 +59,20 @@ After that, the mix is on Home under "Your mixes".
 
 Search finds music only: songs, artists and albums. Check or uncheck Songs, Artists and Albums in the Search box to choose what to look for. Songs are song versions only, unless you check "Include videos".
 
+Click an artist or an album in the search results to open it in its own box.
+
+On a computer, the last skipped song shows at the top left. Click it to see all skipped songs. On a phone, the buttons are at the bottom of the screen.
+
 On a computer, you can drag a box by its title to move it. You can drag the line between two boxes to make one bigger.
 
 ## If a song sounds like AI
 
-Each song in a list has a flag and a ⋮ button:
+Each song in a list has a "Play" button and a ⋮ menu. The menu has:
 
-- The flag marks the song as "Suspected AI". The song still plays. The flag is a note for you.
-- The ⋮ menu has thumbs up, thumbs down, the flag, "Start radio", "Add to playlist…", "Copy YouTube Music link", "Copy YouTube link" and "Open in YouTube Music".
+- Thumbs up, thumbs down, and "Flag as suspected AI". The flag is a note for you: the song still plays.
+- "Start radio", "Add to playlist…", "Go to album" and "Go to artist". "Go to" opens the album or the artist in a box of this app.
+- "On YouTube Music": open the song, go to the album or the artist there, or copy the link.
+- "On YouTube": open the video, or copy the link.
 
 A thumbs down tells YouTube that you do not like the song, and the radio skips it.
 

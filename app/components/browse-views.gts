@@ -1,0 +1,309 @@
+import Component from "@glimmer/component";
+import { service } from "@ember/service";
+
+import { Button } from "nvp.ui/button";
+import { getPromiseState } from "reactiveweb/get-promise-state";
+
+import { FoundRow } from "#components/found-row.gts";
+import { SongActions } from "#components/song-actions.gts";
+import { SongRow } from "#components/song-row.gts";
+import { uploadsOf } from "#utils/google.ts";
+
+import type { TOC } from "@ember/component/template-only";
+import type BrowseService from "#services/browse.ts";
+import type RadioService from "#services/radio.ts";
+import type { Found } from "#utils/google.ts";
+
+function messageOf(error: { original?: unknown } | null | undefined) {
+  return error
+    ? ((error.original as Error | undefined)?.message ?? "YouTube did not answer.")
+    : undefined;
+}
+
+/**
+ * Song rows with the flag, the ⋮ menu and Play. Play starts a radio from the song.
+ */
+const SongList: TOC<{ Args: { ids: readonly string[]; radio: RadioService } }> = <template>
+  <ul class="list">
+    {{#each @ids key="@identity" as |id|}}
+      <li>
+        <SongRow @id={{id}} as |skipped|>
+          <span class="controls">
+            {{#if skipped}}
+              <span class="play"></span>
+            {{else}}
+              <Button class="play" @variant="bare" @onClick={{fn @radio.start id}}>Play</Button>
+            {{/if}}
+            <SongActions @id={{id}} />
+          </span>
+        </SongRow>
+      </li>
+    {{/each}}
+  </ul>
+
+  <style scoped>
+    .list {
+      margin: 0 calc(-1 * var(--padding-3));
+      padding: 0;
+      list-style: none;
+    }
+
+    .controls {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--gap-1);
+    }
+
+    .controls .play {
+      min-inline-size: 3.5rem;
+    }
+  </style>
+</template>;
+
+/**
+ * The Artist tile: albums and singles, songs from them, and music videos.
+ */
+export class ArtistView extends Component {
+  @service declare browse: BrowseService;
+  @service declare radio: RadioService;
+
+  get albums() {
+    const { artistAlbums } = this.browse;
+
+    return artistAlbums ? getPromiseState(artistAlbums) : undefined;
+  }
+
+  get songs() {
+    const { artistSongs } = this.browse;
+
+    return artistSongs ? getPromiseState(artistSongs) : undefined;
+  }
+
+  get videos() {
+    const { artistVideos } = this.browse;
+
+    return artistVideos ? getPromiseState(artistVideos) : undefined;
+  }
+
+  get musicUrl() {
+    const artist = this.browse.artist;
+    const channel = artist?.topicId ?? artist?.channelId;
+
+    return channel ? `https://music.youtube.com/channel/${channel}` : undefined;
+  }
+
+  playAlbum = (album: Found) => this.radio.playList(album.id);
+
+  openAlbum = (album: Found) =>
+    this.browse.openAlbum({ list: album.id, title: album.title, artist: this.browse.artist });
+
+  playVideos = () => {
+    const channel = this.browse.artist?.channelId;
+
+    if (channel) this.radio.playList(uploadsOf(channel));
+  };
+
+  <template>
+    <div class="view" data-test-artist>
+      <div class="head">
+        <h3>{{this.browse.artist.name}}</h3>
+        {{#if this.musicUrl}}
+          <a href={{this.musicUrl}} target="_blank" rel="noopener noreferrer">Open in YouTube Music</a>
+        {{/if}}
+      </div>
+
+      <section>
+        <h4>Albums and singles</h4>
+        {{#if this.albums.isLoading}}
+          <p class="note">Loading…</p>
+        {{else if this.albums.error}}
+          <p class="error" role="alert">{{messageOf this.albums.error}}</p>
+        {{else}}
+          <ul class="rows">
+            {{#each this.albums.resolved key="id" as |album|}}
+              <li>
+                <FoundRow
+                  @found={{album}}
+                  @onPlay={{fn this.playAlbum album}}
+                  @onOpen={{fn this.openAlbum album}}
+                />
+              </li>
+            {{else}}
+              <li class="note">No albums found.</li>
+            {{/each}}
+          </ul>
+        {{/if}}
+      </section>
+
+      <section>
+        <h4>Songs</h4>
+        {{#if this.songs.isLoading}}
+          <p class="note">Loading…</p>
+        {{else if this.songs.resolved}}
+          <SongList @ids={{this.songs.resolved}} @radio={{this.radio}} />
+        {{/if}}
+      </section>
+
+      {{#if this.videos}}
+        <section>
+          <div class="head">
+            <h4>Music videos</h4>
+            <Button @variant="bare" @onClick={{this.playVideos}}>Play all</Button>
+          </div>
+          {{#if this.videos.isLoading}}
+            <p class="note">Loading…</p>
+          {{else if this.videos.resolved}}
+            <SongList @ids={{this.videos.resolved}} @radio={{this.radio}} />
+          {{/if}}
+        </section>
+      {{/if}}
+    </div>
+
+    <style scoped>
+      .view,
+      section {
+        display: grid;
+        gap: var(--gap-2);
+      }
+
+      .view {
+        gap: var(--gap-4);
+      }
+
+      .head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--gap-2);
+      }
+
+      h3,
+      h4 {
+        margin: 0;
+      }
+
+      h4 {
+        font-size: 0.875rem;
+      }
+
+      .head a {
+        font-size: 0.875rem;
+        color: inherit;
+      }
+
+      .rows {
+        margin: 0 calc(-1 * var(--padding-3));
+        padding: 0;
+        list-style: none;
+      }
+
+      .rows > .note {
+        padding-inline: var(--padding-3);
+      }
+
+      .note {
+        margin: 0;
+        font-size: 0.875rem;
+        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+      }
+
+      .error {
+        margin: 0;
+        color: var(--color-danger-text);
+      }
+    </style>
+  </template>
+}
+
+/**
+ * The Album tile: its songs, and Play album.
+ */
+export class AlbumView extends Component {
+  @service declare browse: BrowseService;
+  @service declare radio: RadioService;
+
+  get songs() {
+    const { albumSongs } = this.browse;
+
+    return albumSongs ? getPromiseState(albumSongs) : undefined;
+  }
+
+  playAlbum = () => {
+    const list = this.browse.album?.list;
+
+    if (list) this.radio.playList(list);
+  };
+
+  openArtist = () => {
+    const artist = this.browse.album?.artist;
+
+    if (artist) this.browse.openArtist(artist);
+  };
+
+  <template>
+    <div class="view" data-test-album>
+      <div class="head">
+        <div>
+          <h3>{{this.browse.album.title}}</h3>
+          {{#if this.browse.album.artist}}
+            <Button
+              @variant="bare"
+              @onClick={{this.openArtist}}
+            >{{this.browse.album.artist.name}}</Button>
+          {{/if}}
+        </div>
+        <Button @variant="primary" @onClick={{this.playAlbum}} data-test-play-album>Play album</Button>
+      </div>
+      <a
+        class="link"
+        href="https://music.youtube.com/playlist?list={{this.browse.album.list}}"
+        target="_blank"
+        rel="noopener noreferrer"
+      >Open in YouTube Music</a>
+
+      {{#if this.songs.isLoading}}
+        <p class="note">Loading…</p>
+      {{else if this.songs.error}}
+        <p class="error" role="alert">{{messageOf this.songs.error}}</p>
+      {{else if this.songs.resolved}}
+        <SongList @ids={{this.songs.resolved}} @radio={{this.radio}} />
+      {{/if}}
+    </div>
+
+    <style scoped>
+      .view {
+        display: grid;
+        gap: var(--gap-2);
+      }
+
+      .head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--gap-2);
+      }
+
+      h3 {
+        margin: 0;
+      }
+
+      .link {
+        font-size: 0.875rem;
+        color: inherit;
+      }
+
+      .note {
+        margin: 0;
+        font-size: 0.875rem;
+        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+      }
+
+      .error {
+        margin: 0;
+        color: var(--color-danger-text);
+      }
+    </style>
+  </template>
+}

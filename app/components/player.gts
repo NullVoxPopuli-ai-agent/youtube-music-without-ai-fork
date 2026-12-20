@@ -64,35 +64,12 @@ class YouTubeMix extends Component<Signature> {
     };
   });
 
-  /**
-   * The hidden player for `ListReader`. The YouTube API replaces its element too.
-   */
-  mountReader = modifier((container: HTMLElement) => {
-    const target = document.createElement("div");
-    let remove: (() => void) | undefined;
-    let destroyed = false;
-
-    container.append(target);
-
-    void this.api.then((YT) => {
-      if (!destroyed) remove = this.radio.reader.mount(target, YT);
-    });
-
-    return () => {
-      destroyed = true;
-      remove?.();
-      container.replaceChildren();
-    };
-  });
-
   <template>
     {{#if this.error}}
       <p class="player error" role="alert">{{this.error}}</p>
     {{else}}
       <div class="player" data-test-player ...attributes>
         <div class="frame" {{this.mount}}></div>
-        {{! A hidden player that reads the songs of mixes, albums and playlists. It never plays. }}
-        <div class="reader" aria-hidden="true" {{this.mountReader}}></div>
       </div>
     {{/if}}
 
@@ -117,18 +94,6 @@ class YouTubeMix extends Component<Signature> {
         background: black;
       }
 
-      /**
-       * Out of sight and out of the way, but still loaded: a hidden iframe can stop loading.
-       */
-      .reader {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        opacity: 0;
-        pointer-events: none;
-      }
-
       .frame {
         inline-size: 100%;
         block-size: 100%;
@@ -151,6 +116,56 @@ class YouTubeMix extends Component<Signature> {
 }
 
 /**
+ * The hidden player of `ListReader`, which reads the songs of mixes, albums and playlists.
+ * It never plays. It is on the page from the start, because search and the tiles read lists
+ * before any song plays.
+ */
+class ListReaderHost extends Component {
+  @service declare radio: RadioService;
+
+  api = loadYouTubeApi();
+
+  /**
+   * The YouTube API replaces its element, so it gets an element that Ember does not render.
+   */
+  mount = modifier((container: HTMLElement) => {
+    const target = document.createElement("div");
+    let remove: (() => void) | undefined;
+    let destroyed = false;
+
+    container.append(target);
+
+    void this.api.then((YT) => {
+      if (!destroyed) remove = this.radio.reader.mount(target, YT);
+    });
+
+    return () => {
+      destroyed = true;
+      remove?.();
+      container.replaceChildren();
+    };
+  });
+
+  <template>
+    <div class="reader" aria-hidden="true" {{this.mount}}></div>
+
+    <style scoped>
+      /**
+       * Out of sight and out of the way, but still loaded: a hidden iframe can stop loading.
+       */
+      .reader {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        opacity: 0;
+        pointer-events: none;
+      }
+    </style>
+  </template>
+}
+
+/**
  * The YouTube player, once the radio has a song to start from.
  * It shows over the element with `anchor-name: --radio-screen`.
  */
@@ -158,6 +173,7 @@ export class Player extends Component {
   @service declare radio: RadioService;
 
   <template>
+    <ListReaderHost />
     {{#if (or this.radio.list this.radio.seed)}}
       <YouTubeMix />
     {{/if}}

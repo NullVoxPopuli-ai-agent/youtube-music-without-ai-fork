@@ -142,7 +142,6 @@ export class TileToggles extends Component {
     <style scoped>
       .toggles {
         display: inline-flex;
-        flex-wrap: wrap;
         gap: var(--gap-1);
       }
 

@@ -5,6 +5,7 @@ import { ThemeToggle } from "nvp.ui/theme-toggle";
 import { AccountButton } from "#components/account-button.gts";
 import { AutoplayToggle } from "#components/autoplay-toggle.gts";
 import { HeaderSearch } from "#components/header-search.gts";
+import { LastSkipped } from "#components/last-skipped.gts";
 import { Player } from "#components/player.gts";
 import { PlaylistPicker } from "#components/playlist-picker.gts";
 import { TileToggles } from "#components/tile-toggles.gts";
@@ -14,9 +15,10 @@ import { Workspace } from "#components/workspace.gts";
   {{! Shell keeps the theme class on <body> in step with the ThemeToggle. }}
   <Shell>
     <div class="app">
-      <Header @position="top" class="top">
+      <Header @position="auto" class="top">
         <:left>
           <h1 class="name">Radio filter</h1>
+          <LastSkipped />
         </:left>
         <:right>
           <HeaderSearch />
@@ -38,10 +40,15 @@ import { Workspace } from "#components/workspace.gts";
   {{outlet}}
 
   <style scoped>
+    /**
+     * The container for the header's "auto" position: on a phone, the header moves to the bottom,
+     * where a thumb reaches it.
+     */
     .app {
       display: flex;
       flex-direction: column;
       min-block-size: 100dvh;
+      container-type: inline-size;
     }
 
     .name {
@@ -70,6 +77,13 @@ import { Workspace } from "#components/workspace.gts";
         flex-wrap: wrap;
         row-gap: var(--gap-2);
       }
+
+      /**
+       * At the bottom of a phone, the buttons need the room more than the name does.
+       */
+      .name {
+        display: none;
+      }
     }
 
     /**
@@ -87,6 +101,19 @@ import { Workspace } from "#components/workspace.gts";
 
       .top {
         padding-inline: calc(var(--gap-2) + var(--padding-3) + var(--border-width));
+      }
+
+      /**
+       * The buttons keep their room. The text on the left gets what is left, and shortens.
+       */
+      .top :global(.nvp__header__left) {
+        flex: 1 1 auto;
+        min-inline-size: 0;
+      }
+
+      .top :global(.nvp__header__right) {
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
       }
     }
   </style>

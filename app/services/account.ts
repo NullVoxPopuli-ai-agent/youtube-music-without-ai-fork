@@ -3,6 +3,8 @@ import Service from "@ember/service";
 
 import {
   addToPlaylist,
+  channelPlaylists,
+  findTopicChannel,
   followedArtists,
   type Found,
   getRating,
@@ -14,12 +16,15 @@ import {
   rateVideo,
   type Rating,
   search,
+  searchAlbums,
   type SearchKind,
   searchMusic,
   type SearchResults,
   SignInRequired,
   type TokenResponse,
   topMusic,
+  type VideoDetails,
+  videoDetails,
   YOUTUBE_SCOPE,
 } from "#utils/google.ts";
 
@@ -131,6 +136,22 @@ export default class AccountService extends Service {
 
   async search(query: string, kinds: SearchKind[]): Promise<SearchResults> {
     return this.#withToken((token) => search(token, query, kinds));
+  }
+
+  async videoDetails(id: string): Promise<VideoDetails | undefined> {
+    return this.#withToken((token) => videoDetails(token, id));
+  }
+
+  async channelPlaylists(channelId: string): Promise<Found[]> {
+    return this.#withToken((token) => channelPlaylists(token, channelId));
+  }
+
+  async searchAlbums(query: string): Promise<Found[]> {
+    return this.#withToken((token) => searchAlbums(token, query));
+  }
+
+  async findTopicChannel(name: string): Promise<string | undefined> {
+    return this.#withToken((token) => findTopicChannel(token, name));
   }
 
   async searchMusic(query: string): Promise<Found[]> {

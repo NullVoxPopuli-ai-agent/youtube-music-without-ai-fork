@@ -168,6 +168,19 @@ export default class RadioService extends Service {
   }
 
   /**
+   * Looks up songs that a tile lists, after the songs of the queue. For a click or a loaded list.
+   */
+  describe(ids: readonly string[]) {
+    const queued = new Set(this.#waiting);
+
+    for (const id of ids) {
+      if (!this.songs.has(id) && !this.#lookups.has(id) && !queued.has(id)) this.#waiting.push(id);
+    }
+
+    for (let i = this.#running; i < LOOKUPS_AT_ONCE; i++) void this.#nextLookup();
+  }
+
+  /**
    * Songs that a search or the library already described, so no lookup is needed.
    */
   know(songs: readonly Song[]) {
@@ -528,6 +541,13 @@ export default class RadioService extends Service {
       this.#running--;
       void this.#nextLookup();
     }
+  }
+
+  /**
+   * The details of one song, from the store or from a lookup.
+   */
+  lookupSong(id: string): Promise<Song | undefined> {
+    return this.#lookupSong(id);
   }
 
   async #lookupSong(id: string): Promise<Song | undefined> {

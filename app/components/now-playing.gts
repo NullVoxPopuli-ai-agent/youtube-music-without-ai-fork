@@ -29,7 +29,7 @@ import type VersionsService from "#services/versions.ts";
 import type { Rating } from "#utils/google.ts";
 
 /**
- * The song that plays, its controls, and the last song that the radio skipped.
+ * The song that plays, and its controls. The last skipped song is in the header.
  * The form for a new radio is in its own tile.
  * The `Player` shows over the screen of this tile.
  */
@@ -98,10 +98,6 @@ export class NowPlaying extends Component {
     const aspect = id ? (this.radio.aspects.get(id) ?? WIDE) : 1;
 
     return trustHTML(`--screen-aspect: ${aspect}`);
-  }
-
-  get lastSkipped() {
-    return this.skips.entries[0];
   }
 
   get noPlayer() {
@@ -206,87 +202,85 @@ export class NowPlaying extends Component {
 
       <Scrubber />
 
+      {{! The five buttons in the middle, and the ⋮ menu at the far right. }}
       <div class="controls" role="group" aria-label="Player controls">
-        <Button
-          @variant="bare"
-          @tooltip="Dislike, and skip"
-          @disabled={{this.noRating}}
-          @onClick={{this.toggleDislike}}
-          aria-label="Dislike"
-          aria-pressed={{if this.disliked "true" "false"}}
-          data-test-dislike-button
-        >
-          {{#if this.disliked}}
-            <DislikedIcon aria-hidden="true" />
-          {{else}}
-            <DislikeIcon aria-hidden="true" />
+        <span></span>
+        <span class="center">
+          <Button
+            @variant="bare"
+            @tooltip="Dislike, and skip"
+            @disabled={{this.noRating}}
+            @onClick={{this.toggleDislike}}
+            aria-label="Dislike"
+            aria-pressed={{if this.disliked "true" "false"}}
+            data-test-dislike-button
+          >
+            {{#if this.disliked}}
+              <DislikedIcon aria-hidden="true" />
+            {{else}}
+              <DislikeIcon aria-hidden="true" />
+            {{/if}}
+          </Button>
+          <Button
+            @variant="bare"
+            @tooltip="Previous"
+            @disabled={{this.noPlayer}}
+            @onClick={{this.radio.previous}}
+            aria-label="Previous"
+          >
+            <PreviousIcon aria-hidden="true" />
+          </Button>
+          <Button
+            @variant="primary"
+            @tooltip={{if this.radio.playing "Pause" "Play"}}
+            @disabled={{this.noPlayer}}
+            @onClick={{this.radio.togglePlay}}
+            aria-label={{if this.radio.playing "Pause" "Play"}}
+            class="play"
+            data-test-play-pause
+          >
+            {{#if this.radio.playing}}
+              <PauseIcon aria-hidden="true" />
+            {{else}}
+              <PlayIcon aria-hidden="true" />
+            {{/if}}
+          </Button>
+          <Button
+            @variant="bare"
+            @tooltip="Skip"
+            @disabled={{this.noPlayer}}
+            @onClick={{this.radio.skip}}
+            aria-label="Skip"
+          >
+            <NextIcon aria-hidden="true" />
+          </Button>
+          <Button
+            @variant="bare"
+            @tooltip="Like"
+            @disabled={{this.noRating}}
+            @onClick={{this.toggleLike}}
+            aria-label="Like"
+            aria-pressed={{if this.liked "true" "false"}}
+            data-test-like-button
+          >
+            {{#if this.liked}}
+              <LikedIcon aria-hidden="true" />
+            {{else}}
+              <LikeIcon aria-hidden="true" />
+            {{/if}}
+          </Button>
+        </span>
+        <span class="end">
+          {{#if this.radio.current}}
+            <SongMenu @id={{this.radio.current}} />
           {{/if}}
-        </Button>
-        <Button
-          @variant="bare"
-          @tooltip="Previous"
-          @disabled={{this.noPlayer}}
-          @onClick={{this.radio.previous}}
-          aria-label="Previous"
-        >
-          <PreviousIcon aria-hidden="true" />
-        </Button>
-        <Button
-          @variant="primary"
-          @tooltip={{if this.radio.playing "Pause" "Play"}}
-          @disabled={{this.noPlayer}}
-          @onClick={{this.radio.togglePlay}}
-          aria-label={{if this.radio.playing "Pause" "Play"}}
-          class="play"
-          data-test-play-pause
-        >
-          {{#if this.radio.playing}}
-            <PauseIcon aria-hidden="true" />
-          {{else}}
-            <PlayIcon aria-hidden="true" />
-          {{/if}}
-        </Button>
-        <Button
-          @variant="bare"
-          @tooltip="Skip"
-          @disabled={{this.noPlayer}}
-          @onClick={{this.radio.skip}}
-          aria-label="Skip"
-        >
-          <NextIcon aria-hidden="true" />
-        </Button>
-        <Button
-          @variant="bare"
-          @tooltip="Like"
-          @disabled={{this.noRating}}
-          @onClick={{this.toggleLike}}
-          aria-label="Like"
-          aria-pressed={{if this.liked "true" "false"}}
-          data-test-like-button
-        >
-          {{#if this.liked}}
-            <LikedIcon aria-hidden="true" />
-          {{else}}
-            <LikeIcon aria-hidden="true" />
-          {{/if}}
-        </Button>
-        {{#if this.radio.current}}
-          <SongMenu @id={{this.radio.current}} />
-        {{/if}}
+        </span>
       </div>
 
       {{#if this.ratingError}}
         <p class="error" role="alert">{{this.ratingError}}</p>
       {{/if}}
 
-      {{#if this.lastSkipped}}
-        <p class="skipped" data-test-last-skipped>
-          Last skipped:
-          {{this.lastSkipped.song.title}}
-          ({{this.lastSkipped.artist.name}},
-          {{aiLabel this.lastSkipped.artist.rating}})
-        </p>
-      {{/if}}
     </div>
 
     <style scoped>
@@ -353,8 +347,7 @@ export class NowPlaying extends Component {
       }
 
       .author,
-      .muted,
-      .skipped {
+      .muted {
         color: color-mix(in oklab, var(--color-text) 65%, transparent);
       }
 
@@ -397,18 +390,26 @@ export class NowPlaying extends Component {
       }
 
       .controls {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+      }
+
+      .center {
         display: flex;
-        justify-content: center;
         align-items: center;
         gap: var(--gap-3);
+      }
+
+      .end {
+        justify-self: end;
       }
 
       /**
        * Six buttons fit on a phone with less space around them.
        */
       @media (width < 30rem) {
-        .controls {
-          justify-content: space-between;
+        .center {
           gap: 0;
         }
 
@@ -430,12 +431,6 @@ export class NowPlaying extends Component {
       .error {
         margin: 0;
         color: var(--color-danger);
-        text-align: center;
-      }
-
-      .skipped {
-        margin: 0;
-        font-size: 0.875rem;
         text-align: center;
       }
     </style>

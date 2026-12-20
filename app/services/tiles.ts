@@ -14,6 +14,8 @@ const STORAGE_KEY = "radio-filter/shown-tiles-2";
  */
 export const OPTIONAL_TILES = [
   "search",
+  "artist",
+  "album",
   "home",
   "up-next",
   "playlists",

@@ -9,6 +9,7 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 import MoreIcon from "~icons/material-symbols/more-vert";
 
 import type AccountService from "#services/account.ts";
+import type BrowseService from "#services/browse.ts";
 import type FlagsService from "#services/flags.ts";
 import type PlaylistsService from "#services/playlists.ts";
 import type RadioService from "#services/radio.ts";
@@ -30,6 +31,7 @@ export class SongMenu extends Component<Signature> {
   @service declare playlists: PlaylistsService;
   @service declare ratings: RatingsService;
   @service declare radio: RadioService;
+  @service declare browse: BrowseService;
 
   @tracked action: Promise<unknown> | undefined;
 
@@ -47,6 +49,11 @@ export class SongMenu extends Component<Signature> {
   }
 
   get error() {
+    const { finding } = this.browse;
+    const found = finding ? getPromiseState(finding).error : undefined;
+
+    if (found) return (found.original as Error | undefined)?.message;
+
     const error = this.action ? getPromiseState(this.action).error : undefined;
 
     return error ? (error.original as Error | undefined)?.message : undefined;
@@ -110,22 +117,43 @@ export class SongMenu extends Component<Signature> {
           <items.Item @onSelect={{this.addToPlaylist}} data-test-add-to-playlist>
             Add to playlist…
           </items.Item>
+          <items.Item @onSelect={{fn this.browse.goToAlbum @id}} data-test-go-to="album">
+            Go to album
+          </items.Item>
+          <items.Item @onSelect={{fn this.browse.goToArtist @id}} data-test-go-to="artist">
+            Go to artist
+          </items.Item>
         {{/if}}
-        <items.Item disabled aria-disabled="true" title="YouTube's public API cannot do this">
-          Save to library (not available)
-        </items.Item>
         <items.Separator />
-        <items.Item @onSelect={{fn this.copy "music"}} data-test-copy="music">
-          Copy YouTube Music link
-        </items.Item>
-        <items.Item @onSelect={{fn this.copy "youtube"}} data-test-copy="youtube">
-          Copy YouTube link
-        </items.Item>
+        <div class="group" role="presentation">On YouTube Music</div>
         <items.LinkItem
           @href="https://music.youtube.com/watch?v={{@id}}"
           target="_blank"
           rel="noopener noreferrer"
-        >Open in YouTube Music</items.LinkItem>
+        >Open song</items.LinkItem>
+        {{#if this.account.configured}}
+          <items.Item
+            @onSelect={{fn this.browse.openOnYouTubeMusic @id "album"}}
+            data-test-music="album"
+          >Go to album</items.Item>
+          <items.Item
+            @onSelect={{fn this.browse.openOnYouTubeMusic @id "artist"}}
+            data-test-music="artist"
+          >Go to artist</items.Item>
+        {{/if}}
+        <items.Item @onSelect={{fn this.copy "music"}} data-test-copy="music">
+          Copy link
+        </items.Item>
+        <items.Separator />
+        <div class="group" role="presentation">On YouTube</div>
+        <items.LinkItem
+          @href="https://www.youtube.com/watch?v={{@id}}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Open video</items.LinkItem>
+        <items.Item @onSelect={{fn this.copy "youtube"}} data-test-copy="youtube">
+          Copy link
+        </items.Item>
       </m.Content>
     </Menu>
     {{#if this.error}}
@@ -138,6 +166,16 @@ export class SongMenu extends Component<Signature> {
       .trigger :global(svg) {
         inline-size: 1.25rem;
         block-size: 1.25rem;
+      }
+
+      /**
+       * The name of a group of menu items, such as "On YouTube Music".
+       */
+      .group {
+        padding: var(--padding-1) var(--padding-3) 0;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: color-mix(in oklab, var(--color-text) 65%, transparent);
       }
 
       .note {

@@ -10,6 +10,7 @@ import { SongRow } from "#components/song-row.gts";
 import { SEARCH_KINDS } from "#services/search.ts";
 import { uploadsOf } from "#utils/google.ts";
 
+import type BrowseService from "#services/browse.ts";
 import type RadioService from "#services/radio.ts";
 import type SearchService from "#services/search.ts";
 import type { Found, SearchKind } from "#utils/google.ts";
@@ -26,6 +27,7 @@ function labelOf(kind: SearchKind) {
 export class SearchResults extends Component {
   @service declare search: SearchService;
   @service declare radio: RadioService;
+  @service declare browse: BrowseService;
 
   get state() {
     const { results } = this.search;
@@ -64,6 +66,26 @@ export class SearchResults extends Component {
     const text = new FormData(event.target as HTMLFormElement).get("q");
 
     this.search.run(typeof text === "string" ? text : "");
+  };
+
+  get albumSongs(): readonly string[] {
+    return this.search.includeVideos ? [] : (this.state?.resolved?.albumSongs ?? []);
+  }
+
+  open = (found: Found) => {
+    if (found.kind === "artist") {
+      this.browse.openArtist(
+        /\s-\sTopic$/i.test(found.channel)
+          ? { name: found.title, topicId: found.channelId }
+          : { name: found.title, channelId: found.channelId },
+      );
+    } else {
+      this.browse.openAlbum({
+        list: found.id,
+        title: found.title,
+        artist: { name: found.channel.replace(/\s+-\s+Topic$/i, ""), topicId: found.channelId },
+      });
+    }
   };
 
   play = (found: Found) => {
@@ -130,7 +152,6 @@ export class SearchResults extends Component {
                       {{#if (eq item.kind "track")}}
                         <SongRow @id={{item.id}} as |skipped|>
                           <span class="controls">
-                            <SongActions @id={{item.id}} @flag={{true}} />
                             {{#if skipped}}
                               <span class="play"></span>
                             {{else}}
@@ -140,14 +161,21 @@ export class SearchResults extends Component {
                                 @onClick={{fn this.play item}}
                               >Play</Button>
                             {{/if}}
+                            <SongActions @id={{item.id}} />
                           </span>
                         </SongRow>
                       {{else}}
-                        <FoundRow @found={{item}} @onPlay={{fn this.play item}} />
+                        <FoundRow
+                          @found={{item}}
+                          @onPlay={{fn this.play item}}
+                          @onOpen={{fn this.open item}}
+                        />
                       {{/if}}
                     </li>
                   {{/each}}
                 </ul>
+              {{else if (and (eq kind "track") this.albumSongs.length)}}
+                {{! The songs of the albums fill in below. }}
               {{else}}
                 {{#if (and (eq kind "track") (not this.search.includeVideos))}}
                   <p class="note">No song versions found. Check "Include videos" to see music
@@ -157,6 +185,29 @@ export class SearchResults extends Component {
                 {{/if}}
               {{/if}}
             {{/let}}
+            {{#if (and (eq kind "track") this.albumSongs.length)}}
+              <h4 class="from">From their albums</h4>
+              <ul class="list" data-test-album-songs>
+                {{#each this.albumSongs key="@identity" as |id|}}
+                  <li>
+                    <SongRow @id={{id}} as |skipped|>
+                      <span class="controls">
+                        {{#if skipped}}
+                          <span class="play"></span>
+                        {{else}}
+                          <Button
+                            class="play"
+                            @variant="bare"
+                            @onClick={{fn this.radio.start id}}
+                          >Play</Button>
+                        {{/if}}
+                        <SongActions @id={{id}} />
+                      </span>
+                    </SongRow>
+                  </li>
+                {{/each}}
+              </ul>
+            {{/if}}
           </section>
         {{/each}}
       {{else if this.search.query}}
@@ -218,6 +269,13 @@ export class SearchResults extends Component {
         margin: 0 calc(-1 * var(--padding-3));
         padding: 0;
         list-style: none;
+      }
+
+      .from {
+        margin: var(--gap-2) 0 var(--gap-1);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: color-mix(in oklab, var(--color-text) 65%, transparent);
       }
 
       .controls {

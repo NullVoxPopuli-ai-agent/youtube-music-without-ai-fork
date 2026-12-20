@@ -10,6 +10,7 @@ import { SongRow } from "#components/song-row.gts";
 import { uploadsOf } from "#utils/google.ts";
 
 import type AccountService from "#services/account.ts";
+import type BrowseService from "#services/browse.ts";
 import type LibraryService from "#services/library.ts";
 import type { LibrarySection as Section } from "#services/library.ts";
 import type RadioService from "#services/radio.ts";
@@ -42,6 +43,7 @@ export class LibrarySection extends Component<{ Args: { section: Section } }> {
   @service declare account: AccountService;
   @service declare library: LibraryService;
   @service declare radio: RadioService;
+  @service declare browse: BrowseService;
 
   /**
    * Playlists and songs are different lists, so each section reads its own promise.
@@ -88,6 +90,8 @@ export class LibrarySection extends Component<{ Args: { section: Section } }> {
 
   playList = (id: string) => this.radio.playList(id);
   playArtist = (found: Found) => this.radio.playList(uploadsOf(found.channelId));
+  openArtist = (found: Found) =>
+    this.browse.openArtist({ name: found.title, channelId: found.channelId });
 
   <template>
     <div class="section" data-test-library={{@section}}>
@@ -106,7 +110,6 @@ export class LibrarySection extends Component<{ Args: { section: Section } }> {
               <li>
                 <SongRow @id={{song.id}} as |skipped|>
                   <span class="controls">
-                    <SongActions @id={{song.id}} @flag={{true}} />
                     {{#if skipped}}
                       <span class="play"></span>
                     {{else}}
@@ -116,6 +119,7 @@ export class LibrarySection extends Component<{ Args: { section: Section } }> {
                         @onClick={{fn this.radio.start song.id}}
                       >Play</Button>
                     {{/if}}
+                    <SongActions @id={{song.id}} />
                   </span>
                 </SongRow>
               </li>
@@ -124,7 +128,13 @@ export class LibrarySection extends Component<{ Args: { section: Section } }> {
             {{/each}}
           {{else}}
             {{#each this.found key="id" as |artist|}}
-              <li><FoundRow @found={{artist}} @onPlay={{fn this.playArtist artist}} /></li>
+              <li>
+                <FoundRow
+                  @found={{artist}}
+                  @onPlay={{fn this.playArtist artist}}
+                  @onOpen={{fn this.openArtist artist}}
+                />
+              </li>
             {{else}}
               <li class="note">No artists.</li>
             {{/each}}

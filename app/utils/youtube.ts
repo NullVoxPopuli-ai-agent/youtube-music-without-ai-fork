@@ -78,11 +78,18 @@ export interface Song {
    */
   author: string;
   thumbnail: string | undefined;
+
+  /**
+   * The channel id, when it is known: from the API, or from oEmbed for a channel with no handle,
+   * such as the " - Topic" channel of a song version.
+   */
+  channelId?: string;
 }
 
 interface OEmbed {
   title: string;
   author_name: string;
+  author_url?: string;
   thumbnail_url?: string;
 }
 
@@ -105,7 +112,15 @@ export function songOf(id: string): Promise<Song | undefined> {
 
       const data = (await response.json()) as OEmbed;
 
-      return { id, title: data.title, author: data.author_name, thumbnail: data.thumbnail_url };
+      const channelId = /\/channel\/(UC[\w-]{22})/.exec(data.author_url ?? "")?.[1];
+
+      return {
+        id,
+        title: data.title,
+        author: data.author_name,
+        thumbnail: data.thumbnail_url,
+        channelId,
+      };
     });
 
     /**

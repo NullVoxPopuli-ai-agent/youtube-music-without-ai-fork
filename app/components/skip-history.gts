@@ -45,12 +45,12 @@ export class SkipHistory extends Component {
               {{#if entry.undone}}
                 <Badge @variant="secondary">Undone</Badge>
               {{else}}
-                <SongActions @id={{entry.song.id}} />
                 <Button
                   @variant="bare"
                   @tooltip="Not AI: stop skipping this artist"
                   @onClick={{fn this.skips.undo entry}}
                 >Undo</Button>
+                <SongActions @id={{entry.song.id}} />
               {{/if}}
             </li>
           {{/each}}
