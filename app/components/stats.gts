@@ -155,7 +155,8 @@ export class Stats extends Component {
         display: grid;
         gap: var(--gap-1);
         margin: 0;
-        padding-inline-start: 1.25rem;
+        padding: 0;
+        list-style: none;
       }
 
       .artists li {

@@ -2,7 +2,9 @@
 
 A music radio that skips songs made by AI.
 
-![The app on a computer](docs/screenshots/desktop.png)
+| Light                                                                    | Dark                                                                   |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| ![The app on a computer, light mode](docs/screenshots/desktop-light.png) | ![The app on a computer, dark mode](docs/screenshots/desktop-dark.png) |
 
 ## What it does
 
@@ -20,7 +22,7 @@ A music radio that skips songs made by AI.
 
 ## The parts of the screen
 
-- Now playing: the song that plays now. It has a bar that shows the time. Drag the bar to go to another part of the song. The buttons are thumbs down, back, pause, next and thumbs up. A thumbs down also skips the song.
+- Now playing: the song that plays now. Before a song plays, it says "Nothing is playing". It has a bar that shows the time. Drag the bar to go to another part of the song. The buttons are thumbs down, back, pause, next and thumbs up. A thumbs down also skips the song.
 - Start a radio: the box for the song link.
 - Up next: the songs that come next. A red label means that the radio will skip the song.
 
@@ -36,12 +38,14 @@ On a computer, you can drag a box by its title to move it. You can drag the line
 
 Each song in a list has two buttons:
 
-- The flag marks the song as "Suspected AI". The song still plays. The flag is a note for you.
+- The flag marks the song as "Suspected AI". The song still plays. The flag is a note for you. For the song that plays now, the flag is the "AI?" button on the top right corner of the video.
 - The thumbs down tells YouTube that you do not like the song. The radio then skips it.
 
 <p>
-  <img src="docs/screenshots/phone-now-playing.png" alt="Now playing, on a phone" width="300">
-  <img src="docs/screenshots/phone-stats.png" alt="Skipped songs and stats, on a phone" width="300">
+  <img src="docs/screenshots/phone-now-playing-light.png" alt="Now playing on a phone, light mode" width="200">
+  <img src="docs/screenshots/phone-now-playing-dark.png" alt="Now playing on a phone, dark mode" width="200">
+  <img src="docs/screenshots/phone-stats-light.png" alt="Skipped songs and stats on a phone, light mode" width="200">
+  <img src="docs/screenshots/phone-stats-dark.png" alt="Skipped songs and stats on a phone, dark mode" width="200">
 </p>
 
 ## If the radio skips a song that you like

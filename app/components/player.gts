@@ -2,10 +2,14 @@ import Component from "@glimmer/component";
 import { service } from "@ember/service";
 
 import { modifier } from "ember-modifier";
+import { ToggleButton } from "nvp.ui/toggle-button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { loadYouTubeApi, mixOf } from "#utils/youtube.ts";
+import FlaggedIcon from "~icons/material-symbols/flag";
+import FlagIcon from "~icons/material-symbols/flag-outline";
 
+import type FlagsService from "#services/flags.ts";
 import type RadioService from "#services/radio.ts";
 
 interface Signature {
@@ -21,6 +25,19 @@ interface Signature {
 
 class YouTubeMix extends Component<Signature> {
   @service declare radio: RadioService;
+  @service declare flags: FlagsService;
+
+  get flagged() {
+    const id = this.radio.current;
+
+    return id ? this.flags.has(id) : false;
+  }
+
+  toggleFlag = () => {
+    const id = this.radio.current;
+
+    if (id) this.flags.toggle(id);
+  };
 
   api = loadYouTubeApi();
 
@@ -79,7 +96,29 @@ class YouTubeMix extends Component<Signature> {
     {{#if this.error}}
       <p class="player error" role="alert">{{this.error}}</p>
     {{else}}
-      <div class="player" data-test-player {{this.mount}} ...attributes></div>
+      <div class="player" data-test-player ...attributes>
+        <div class="frame" {{this.mount}}></div>
+        {{#if this.radio.current}}
+          {{! In the layer of the player, over its top right corner, so it takes no room from the song. }}
+          <ToggleButton
+            class="ai-flag"
+            @variant="bare"
+            @pressed={{this.flagged}}
+            @onClick={{this.toggleFlag}}
+            @tooltip={{if this.flagged "Remove the suspected AI flag" "Flag as suspected AI"}}
+            data-flagged={{if this.flagged "flagged"}}
+            data-test-now-flag
+          >
+            {{#if this.flagged}}
+              <FlaggedIcon aria-hidden="true" />
+              Suspected AI
+            {{else}}
+              <FlagIcon aria-hidden="true" />
+              AI?
+            {{/if}}
+          </ToggleButton>
+        {{/if}}
+      </div>
     {{/if}}
 
     <style scoped>
@@ -103,9 +142,35 @@ class YouTubeMix extends Component<Signature> {
         background: black;
       }
 
-      .player > :global(iframe) {
+      .frame {
+        inline-size: 100%;
+        block-size: 100%;
+      }
+
+      .frame > :global(iframe) {
         display: block;
         border: 0;
+      }
+
+      .ai-flag {
+        position: absolute;
+        top: var(--padding-2);
+        right: var(--padding-2);
+        min-block-size: 0;
+        padding: 0 var(--padding-2);
+        font-size: 0.8125rem;
+        line-height: 1.5rem;
+        background: color-mix(in oklab, var(--window-background) 85%, transparent);
+      }
+
+      .ai-flag :global(svg) {
+        inline-size: 1rem;
+        block-size: 1rem;
+      }
+
+      .ai-flag[data-flagged] {
+        background: color-mix(in oklab, var(--window-background), var(--color-secondary) 25%);
+        color: var(--color-secondary);
       }
 
       .error {

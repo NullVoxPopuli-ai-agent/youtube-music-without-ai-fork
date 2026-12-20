@@ -120,7 +120,7 @@ export class SongRow extends Component<Signature> {
         grid-template-columns: 4rem minmax(0, 1fr) auto;
         align-items: center;
         gap: var(--gap-2);
-        padding: var(--padding-1);
+        padding: var(--padding-1) var(--padding-3);
       }
 
       .row[data-blocked] {

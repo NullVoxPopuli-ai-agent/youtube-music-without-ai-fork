@@ -5,13 +5,10 @@ import { trustHTML } from "@ember/template";
 
 import { Badge } from "nvp.ui/badge";
 import { Button } from "nvp.ui/button";
-import { ToggleButton } from "nvp.ui/toggle-button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { Scrubber } from "#components/scrubber.gts";
 import { aspectOf, WIDE } from "#utils/youtube.ts";
-import FlaggedIcon from "~icons/material-symbols/flag";
-import FlagIcon from "~icons/material-symbols/flag-outline";
 import PauseIcon from "~icons/material-symbols/pause-rounded";
 import PlayIcon from "~icons/material-symbols/play-arrow-rounded";
 import NextIcon from "~icons/material-symbols/skip-next-rounded";
@@ -22,7 +19,6 @@ import LikedIcon from "~icons/material-symbols/thumb-up";
 import LikeIcon from "~icons/material-symbols/thumb-up-outline";
 
 import type AccountService from "#services/account.ts";
-import type FlagsService from "#services/flags.ts";
 import type RadioService from "#services/radio.ts";
 import type RatingsService from "#services/ratings.ts";
 import type SkipsService from "#services/skips.ts";
@@ -36,7 +32,6 @@ import type { Rating } from "#utils/google.ts";
 export class NowPlaying extends Component {
   @service declare radio: RadioService;
   @service declare skips: SkipsService;
-  @service declare flags: FlagsService;
   @service declare account: AccountService;
   @service declare ratings: RatingsService;
 
@@ -64,7 +59,10 @@ export class NowPlaying extends Component {
    */
   get screenStyle() {
     const id = this.radio.current;
-    const aspect = id ? (getPromiseState(aspectOf(id)).resolved ?? WIDE) : WIDE;
+    /**
+     * With no song, the box is a square that says so.
+     */
+    const aspect = id ? (getPromiseState(aspectOf(id)).resolved ?? WIDE) : 1;
 
     return trustHTML(`--screen-aspect: ${aspect}`);
   }
@@ -103,18 +101,6 @@ export class NowPlaying extends Component {
     return error ? (error.original as Error | undefined)?.message : undefined;
   }
 
-  get flagged() {
-    const id = this.radio.current;
-
-    return id ? this.flags.has(id) : false;
-  }
-
-  toggleFlag = () => {
-    const id = this.radio.current;
-
-    if (id) this.flags.toggle(id);
-  };
-
   toggleLike = () => {
     this.#rate(this.liked ? "none" : "like");
   };
@@ -138,29 +124,12 @@ export class NowPlaying extends Component {
 
   <template>
     <div class="now" data-test-now-playing>
-      {{#if this.radio.current}}
-        {{! In the title bar of the tile, so it takes no room from the song. }}
-        <ToggleButton
-          class="ai-flag"
-          @variant="bare"
-          @pressed={{this.flagged}}
-          @onClick={{this.toggleFlag}}
-          @tooltip={{if this.flagged "Remove the suspected AI flag" "Flag as suspected AI"}}
-          data-flagged={{if this.flagged "flagged"}}
-          data-test-now-flag
-        >
-          {{#if this.flagged}}
-            <FlaggedIcon aria-hidden="true" />
-            Suspected AI
-          {{else}}
-            <FlagIcon aria-hidden="true" />
-            AI?
-          {{/if}}
-        </ToggleButton>
-      {{/if}}
       <div class="screen" style={{this.screenStyle}} data-test-screen>
-        {{#unless this.radio.seed}}
-          <p class="hint">Paste a song link in "Start a radio".</p>
+        {{#unless this.radio.current}}
+          <p class="empty" data-test-nothing-playing>
+            <strong>Nothing is playing</strong>
+            <span>Paste a song link in "Start a radio".</span>
+          </p>
         {{/unless}}
       </div>
 
@@ -170,8 +139,6 @@ export class NowPlaying extends Component {
           <p class="author">{{this.song.author}}</p>
         {{else if this.radio.current}}
           <p class="title muted">Looking up…</p>
-        {{else}}
-          <p class="title muted">Nothing plays yet</p>
         {{/if}}
         <div class="tags">
           {{#if this.artist}}
@@ -290,10 +257,17 @@ export class NowPlaying extends Component {
         background: color-mix(in oklab, var(--color-page-background), var(--color-text) 10%);
       }
 
-      .hint {
+      .empty {
+        display: grid;
+        gap: var(--gap-1);
         margin: 0;
         padding: var(--padding-3);
         text-align: center;
+      }
+
+      .empty span {
+        font-size: 0.875rem;
+        color: color-mix(in oklab, var(--color-text) 65%, transparent);
       }
 
       .song {
@@ -319,34 +293,8 @@ export class NowPlaying extends Component {
 
       .author,
       .muted,
-      .skipped,
-      .hint {
+      .skipped {
         color: color-mix(in oklab, var(--color-text) 65%, transparent);
-      }
-
-      /**
-       * No element between this and the tile is positioned, so `top: 0` is the top of the tile:
-       * the right end of its title bar, which has no close button.
-       */
-      .ai-flag {
-        position: absolute;
-        top: 0.25rem;
-        right: var(--padding-2);
-        z-index: 2;
-        min-block-size: 0;
-        padding: 0 var(--padding-2);
-        font-size: 0.8125rem;
-        line-height: 1.5rem;
-      }
-
-      .ai-flag :global(svg) {
-        inline-size: 1rem;
-        block-size: 1rem;
-      }
-
-      .ai-flag[data-flagged] {
-        background: color-mix(in oklab, var(--color-secondary) 20%, transparent);
-        color: var(--color-secondary);
       }
 
       .tags {

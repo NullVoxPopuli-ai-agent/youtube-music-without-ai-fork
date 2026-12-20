@@ -47,6 +47,13 @@ import { Workspace } from "#components/workspace.gts";
     /**
      * On a phone, the buttons go to a second row instead of past the edge of the screen.
      */
+    /**
+     * The header text lines up with the tile titles: the space around the tiles plus the space in them.
+     */
+    .top {
+      padding-inline: calc(2 * var(--padding-3) + var(--border-width));
+    }
+
     @media (width < 30rem) {
       .top {
         flex-wrap: wrap;
@@ -65,6 +72,10 @@ import { Workspace } from "#components/workspace.gts";
       .tiles {
         flex: 1;
         min-block-size: 0;
+      }
+
+      .top {
+        padding-inline: calc(var(--gap-2) + var(--padding-3) + var(--border-width));
       }
     }
   </style>

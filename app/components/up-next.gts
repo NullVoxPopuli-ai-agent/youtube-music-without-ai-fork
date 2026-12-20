@@ -53,8 +53,12 @@ export class UpNext extends Component {
     </div>
 
     <style scoped>
+      /**
+       * Out to the edges of the tile, so a row lines up with the tile title
+       * and the color of a flagged row fills the width.
+       */
       .list {
-        margin: 0;
+        margin: 0 calc(-1 * var(--padding-3));
         padding: 0;
         list-style: none;
       }

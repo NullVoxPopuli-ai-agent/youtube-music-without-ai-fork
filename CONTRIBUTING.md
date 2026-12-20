@@ -75,4 +75,4 @@ Each like or dislike costs 50 of the 10,000 quota units that the project gets ea
 
 ## Screenshots
 
-The screenshots in `docs/screenshots` come from the real app at 1440 × 900 and 390 × 844, in light mode.
+The screenshots in `docs/screenshots` come from the real app at 1440 × 900 and 390 × 844, each in light mode and in dark mode.

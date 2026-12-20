@@ -78,7 +78,8 @@ const PaneTile: TOC<{
   Args: { pane: Pane; skips: SkipsService; hide: (tile: OptionalTile) => void };
 }> = <template>
   {{#if (eq @pane "now-playing")}}
-    <Tile @title="Now playing" data-pane={{@pane}}>
+    {{! No title bar: the song is the title. A drag on the strip at the top moves the tile. }}
+    <Tile @title="Now playing" @decorations={{false}} data-pane={{@pane}}>
       <NowPlaying />
     </Tile>
   {{else if (eq @pane "start")}}

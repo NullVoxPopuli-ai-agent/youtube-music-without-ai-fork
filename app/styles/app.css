@@ -52,6 +52,13 @@ html .theme-dark {
 }
 
 /**
+ * The same small corners as the buttons and fields, not a pill.
+ */
+html .nvp__badge {
+  --badge-radius: var(--radius);
+}
+
+/**
  * White text on YouTube red, as on YouTube.
  */
 .nvp__button[data-variant="primary"] {
