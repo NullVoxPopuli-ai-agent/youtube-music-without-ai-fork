@@ -236,6 +236,7 @@ export class NowPlaying extends Component {
     <style scoped>
       .now {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--gap-3);
         align-content: start;
       }
@@ -319,6 +320,20 @@ export class NowPlaying extends Component {
         justify-content: center;
         align-items: center;
         gap: var(--gap-3);
+      }
+
+      /**
+       * Six buttons fit on a phone with less space around them.
+       */
+      @media (width < 30rem) {
+        .controls {
+          justify-content: space-between;
+          gap: 0;
+        }
+
+        .controls :global(.nvp__button) {
+          --button-padding-x: var(--padding-2);
+        }
       }
 
       .controls :global(svg) {

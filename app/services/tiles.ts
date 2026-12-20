@@ -8,7 +8,7 @@ const STORAGE_KEY = "radio-filter/shown-tiles";
 /**
  * The tiles that the toggles in the header show. The radio itself needs none of them.
  */
-export const OPTIONAL_TILES = ["skipped", "stats", "block-list"] as const;
+export const OPTIONAL_TILES = ["search", "library", "skipped", "stats", "block-list"] as const;
 
 export type OptionalTile = (typeof OPTIONAL_TILES)[number];
 
@@ -27,6 +27,11 @@ export default class TilesService extends Service {
       this.#shown.add(tile);
     }
 
+    writeStored(STORAGE_KEY, Array.from(this.#shown));
+  };
+
+  show = (tile: OptionalTile) => {
+    this.#shown.add(tile);
     writeStored(STORAGE_KEY, Array.from(this.#shown));
   };
 

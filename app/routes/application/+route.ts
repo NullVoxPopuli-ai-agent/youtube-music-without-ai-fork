@@ -17,6 +17,7 @@ export default class ApplicationRoute extends Route {
 
   queryParams = {
     [PARAMS.seed]: { refreshModel: false },
+    [PARAMS.list]: { refreshModel: false },
     [PARAMS.minRating]: { refreshModel: false },
   };
 

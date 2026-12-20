@@ -3,6 +3,7 @@ import { Shell } from "nvp.ui/shell";
 import { ThemeToggle } from "nvp.ui/theme-toggle";
 
 import { AccountButton } from "#components/account-button.gts";
+import { HeaderSearch } from "#components/header-search.gts";
 import { Player } from "#components/player.gts";
 import { PlaylistPicker } from "#components/playlist-picker.gts";
 import { TileToggles } from "#components/tile-toggles.gts";
@@ -17,6 +18,7 @@ import { Workspace } from "#components/workspace.gts";
           <h1 class="name">Radio filter</h1>
         </:left>
         <:right>
+          <HeaderSearch />
           <TileToggles />
           <AccountButton />
           <ThemeToggle />
@@ -58,6 +60,11 @@ import { Workspace } from "#components/workspace.gts";
 
     @media (width < 30rem) {
       .top {
+        flex-wrap: wrap;
+        row-gap: var(--gap-2);
+      }
+
+      .top :global(.nvp__header__right) {
         flex-wrap: wrap;
         row-gap: var(--gap-2);
       }

@@ -157,3 +157,147 @@ export async function addToPlaylist(token: string, playlistId: string, videoId: 
     throw new Error(body?.error?.message ?? `YouTube did not add the song (${response.status}).`);
   }
 }
+
+export type SearchKind = "artist" | "album" | "track";
+
+/**
+ * One result of a search, or one item of the library.
+ *
+ * - `track`: a video, by its id
+ * - `album`: a playlist that YouTube made for an album (its id starts with `OLAK5uy_`)
+ * - `playlist`: any other playlist
+ * - `artist`: a channel
+ */
+export interface Found {
+  kind: SearchKind | "playlist";
+  id: string;
+  title: string;
+  channel: string;
+  /**
+   * The channel of an artist, for the playlist of its uploads.
+   */
+  channelId: string;
+  thumbnail: string | undefined;
+}
+
+const TYPES: Record<SearchKind, string> = { artist: "channel", album: "playlist", track: "video" };
+
+interface ApiItem {
+  id: string | { kind: string; videoId?: string; playlistId?: string; channelId?: string };
+  snippet: {
+    title: string;
+    channelTitle: string;
+    channelId: string;
+    resourceId?: { channelId?: string };
+    thumbnails?: { default?: { url: string }; medium?: { url: string } };
+  };
+}
+
+function foundOf(item: ApiItem): Found | undefined {
+  const { snippet } = item;
+  const base = {
+    title: snippet.title,
+    channel: snippet.channelTitle,
+    channelId: snippet.channelId,
+    thumbnail: snippet.thumbnails?.medium?.url ?? snippet.thumbnails?.default?.url,
+  };
+
+  if (typeof item.id === "string") return { ...base, kind: "track", id: item.id };
+  if (item.id.videoId) return { ...base, kind: "track", id: item.id.videoId };
+
+  if (item.id.channelId) {
+    return { ...base, kind: "artist", id: item.id.channelId, channelId: item.id.channelId };
+  }
+
+  if (item.id.playlistId) {
+    const album = item.id.playlistId.startsWith("OLAK5uy_");
+
+    return { ...base, kind: album ? "album" : "playlist", id: item.id.playlistId };
+  }
+
+  return undefined;
+}
+
+async function getJson<T>(token: string, url: string, what: string): Promise<T> {
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+
+  if (response.status === 401) throw new SignInRequired(`Sign in again to see ${what}.`);
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => undefined)) as
+      { error?: { message?: string } } | undefined;
+
+    throw new Error(body?.error?.message ?? `YouTube did not give ${what} (${response.status}).`);
+  }
+
+  return (await response.json()) as T;
+}
+
+/**
+ * One search for all the kinds, so that it costs 100 quota units, not 100 for each kind.
+ */
+export async function search(token: string, query: string, kinds: SearchKind[]): Promise<Found[]> {
+  const params = new URLSearchParams({
+    part: "snippet",
+    q: query,
+    type: kinds.map((kind) => TYPES[kind]).join(","),
+    maxResults: "25",
+  });
+  const body = await getJson<{ items?: ApiItem[] }>(
+    token,
+    `https://www.googleapis.com/youtube/v3/search?${params}`,
+    "the search results",
+  );
+
+  return (body.items ?? []).flatMap((item) => foundOf(item) ?? []);
+}
+
+/**
+ * The songs that the account gave a thumbs up, up to 50. It costs 1 quota unit.
+ */
+export async function likedSongs(token: string): Promise<Found[]> {
+  const body = await getJson<{ items?: ApiItem[] }>(
+    token,
+    "https://www.googleapis.com/youtube/v3/videos?part=snippet&myRating=like&maxResults=50",
+    "your liked songs",
+  );
+
+  return (body.items ?? []).flatMap((item) => foundOf(item) ?? []);
+}
+
+/**
+ * The channels that the account follows, up to 50. It costs 1 quota unit.
+ */
+export async function followedArtists(token: string): Promise<Found[]> {
+  const body = await getJson<{ items?: ApiItem[] }>(
+    token,
+    "https://www.googleapis.com/youtube/v3/subscriptions?part=snippet&mine=true&maxResults=50&order=alphabetical",
+    "the artists that you follow",
+  );
+
+  return (body.items ?? []).flatMap((item) => {
+    const channelId = item.snippet.resourceId?.channelId;
+
+    if (!channelId) return [];
+
+    return [
+      {
+        kind: "artist" as const,
+        id: channelId,
+        channelId,
+        title: item.snippet.title,
+        channel: item.snippet.title,
+        thumbnail: item.snippet.thumbnails?.medium?.url ?? item.snippet.thumbnails?.default?.url,
+      },
+    ];
+  });
+}
+
+/**
+ * The playlist of the long videos of a channel: its id with `UULF` in place of `UC`.
+ * The playlist of all uploads (`UU`) starts with Shorts, which the embedded player does not play.
+ * YouTube does not document these prefixes.
+ */
+export function uploadsOf(channelId: string): string {
+  return channelId.startsWith("UC") ? `UULF${channelId.slice(2)}` : channelId;
+}

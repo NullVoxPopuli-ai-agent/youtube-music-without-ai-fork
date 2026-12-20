@@ -5,7 +5,7 @@ import { modifier } from "ember-modifier";
 import { ToggleButton } from "nvp.ui/toggle-button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
-import { loadYouTubeApi, mixOf } from "#utils/youtube.ts";
+import { loadYouTubeApi } from "#utils/youtube.ts";
 import FlaggedIcon from "~icons/material-symbols/flag";
 import FlagIcon from "~icons/material-symbols/flag-outline";
 
@@ -16,10 +16,10 @@ interface Signature {
   Element: HTMLDivElement;
   Args: {
     /**
-     * The song that the first mix starts from.
-     * Later songs go through the radio service, to the same player.
+     * The first playlist: a radio mix, an album or a playlist.
+     * Later lists go through the radio service, to the same player.
      */
-    seed: string;
+    list: string;
   };
 }
 
@@ -42,9 +42,9 @@ class YouTubeMix extends Component<Signature> {
   api = loadYouTubeApi();
 
   /**
-   * Read once: a new seed loads a new mix into this player, not a new player.
+   * Read once: a new list loads into this player, not into a new player.
    */
-  seed = this.args.seed;
+  list = this.args.list;
 
   get error() {
     const { error } = getPromiseState(this.api);
@@ -71,7 +71,7 @@ class YouTubeMix extends Component<Signature> {
         height: "100%",
         playerVars: {
           listType: "playlist",
-          list: mixOf(this.seed),
+          list: this.list,
           autoplay: 1,
           playsinline: 1,
           rel: 0,
@@ -192,8 +192,8 @@ export class Player extends Component {
   @service declare radio: RadioService;
 
   <template>
-    {{#if this.radio.seed}}
-      <YouTubeMix @seed={{this.radio.seed}} />
+    {{#if this.radio.list}}
+      <YouTubeMix @list={{this.radio.list}} />
     {{/if}}
   </template>
 }

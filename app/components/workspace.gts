@@ -5,8 +5,10 @@ import { service } from "@ember/service";
 import { InlineConfirmButton } from "nvp.ui/inline-confirm-button";
 import { Tile, TileTree } from "nvp.ui/tile-tree";
 
+import { LibraryView } from "#components/library-view.gts";
 import { ListSettings } from "#components/list-settings.gts";
 import { NowPlaying } from "#components/now-playing.gts";
+import { SearchResults } from "#components/search-results.gts";
 import { SkipHistory } from "#components/skip-history.gts";
 import { StartForm } from "#components/start-form.gts";
 import { Stats } from "#components/stats.gts";
@@ -70,9 +72,16 @@ function defaultLayoutFor(optional: number): Layout {
 /**
  * On a narrow screen, the tiles stack in this order.
  */
-const STACK: readonly Pane[] = (["now-playing", "start", "up-next"] as Pane[]).concat(
-  OPTIONAL_TILES,
-);
+const STACK: readonly Pane[] = [
+  "search",
+  "now-playing",
+  "start",
+  "up-next",
+  "library",
+  "skipped",
+  "stats",
+  "block-list",
+];
 
 const PaneTile: TOC<{
   Args: { pane: Pane; skips: SkipsService; hide: (tile: OptionalTile) => void };
@@ -89,6 +98,24 @@ const PaneTile: TOC<{
   {{else if (eq @pane "up-next")}}
     <Tile @title="Up next" data-pane={{@pane}}>
       <UpNext />
+    </Tile>
+  {{else if (eq @pane "search")}}
+    <Tile
+      @title="Search"
+      @onClose={{fn @hide "search"}}
+      @closeLabel="Hide search"
+      data-pane={{@pane}}
+    >
+      <SearchResults />
+    </Tile>
+  {{else if (eq @pane "library")}}
+    <Tile
+      @title="Library"
+      @onClose={{fn @hide "library"}}
+      @closeLabel="Hide library"
+      data-pane={{@pane}}
+    >
+      <LibraryView />
     </Tile>
   {{else if (eq @pane "skipped")}}
     {{! A tile with a footer block always shows the footer, so an empty list gets a tile without one. }}
@@ -198,6 +225,7 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
     <style scoped>
       .stack {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--gap-3);
         padding: var(--padding-3);
       }

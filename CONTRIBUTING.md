@@ -48,7 +48,14 @@ The thumbs up and thumbs down buttons need an OAuth client of your own. The radi
 
 The client ID is not a secret. It goes into the build.
 
-Each like or dislike costs 50 of the 10,000 quota units that the project gets each day, so about 200 a day. Reading the rating of the song that plays costs 1 unit. "Add to playlist…" reads the playlists of the account once for each sign-in (1 unit), and each song that it adds costs 50 units. The YouTube Data API cannot save a song to the YouTube Music library, so that menu item is not available. Lists show only the ratings that this browser knows, with no call. The sign-in lasts about an hour.
+Each like or dislike costs 50 of the 10,000 quota units that the project gets each day, so about 200 a day. Reading the rating of the song that plays costs 1 unit. "Add to playlist…" reads the playlists of the account once for each sign-in (1 unit), and each song that it adds costs 50 units. The YouTube Data API cannot save a song to the YouTube Music library, so that menu item is not available.
+
+Search and the library also use the YouTube Data API, with the same sign-in:
+
+- One search is one `search.list` call for all the checked kinds, so it costs 100 units, about 100 searches a day. A search runs only on submit, not when a checkbox changes.
+- Artists are channels. Albums are playlists, and a playlist whose id starts with `OLAK5uy_` is one that YouTube made for an album.
+- "Play" on an artist plays the `UULF` playlist of its channel: the long videos, without Shorts, which the embedded player does not play. YouTube does not document the `UULF` prefix.
+- The library reads the playlists, the liked videos (`myRating=like`) and the subscriptions of the account: 1 unit each, only when the user clicks "Show my library" or "Reload". Lists show only the ratings that this browser knows, with no call. The sign-in lasts about an hour.
 
 ## How it decides
 
@@ -68,7 +75,7 @@ Each like or dislike costs 50 of the 10,000 quota units that the project gets ea
 ## Layout
 
 - On a wide screen, the tiles are an nvp.ui `TileTree`. The layout is saved under `radio-filter/layout-2`.
-- Skipped songs, Stats and Settings are hidden on the first visit. The toggles in the header show them.
+- Search, Library, Skipped songs, Stats and Settings are hidden on the first visit. A search or a toggle in the header shows them.
 - On a narrow screen, the tiles stack in one column.
 - The player box takes the shape of the video, so a vertical video gets a tall box, up to 60% of the screen height. The shape comes from the `oar2.jpg` thumbnail ("original aspect ratio"), because the IFrame API and oEmbed do not give it. YouTube does not document that thumbnail. Without it, the box is 16:9.
 - The tiles move their content in the page, and an iframe that moves loads again. So the YouTube player is outside the tiles, and CSS anchor positioning puts it over the screen of the Now playing tile (`anchor-name: --radio-screen`).

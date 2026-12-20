@@ -81,8 +81,28 @@ export default class RadioService extends Service {
   /**
    * Starts a new radio from a song.
    */
+  /**
+   * What the player starts with: a playlist or an album, or else the radio mix of the seed.
+   */
+  get list(): string | undefined {
+    const list = this.urlState.param(PARAMS.list);
+
+    if (list) return list;
+
+    return this.seed ? mixOf(this.seed) : undefined;
+  }
+
+  /**
+   * Plays a playlist or an album from the start. The radio still skips blocked songs in it,
+   * and a radio mix follows at its end.
+   */
+  playList = (list: string) => {
+    this.urlState.update({ [PARAMS.list]: list, [PARAMS.seed]: null });
+    this.player?.loadPlaylist({ list, listType: "playlist" });
+  };
+
   start = (id: string) => {
-    this.urlState.update({ [PARAMS.seed]: id });
+    this.urlState.update({ [PARAMS.seed]: id, [PARAMS.list]: null });
     this.#lastPlayed = id;
     this.player?.loadPlaylist({ list: mixOf(id), listType: "playlist" });
   };

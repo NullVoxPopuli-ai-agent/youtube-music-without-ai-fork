@@ -3,13 +3,18 @@ import Service from "@ember/service";
 
 import {
   addToPlaylist,
+  followedArtists,
+  type Found,
   getRating,
   GOOGLE_CLIENT_ID,
+  likedSongs,
   listPlaylists,
   loadGoogleIdentity,
   type Playlist,
   rateVideo,
   type Rating,
+  search,
+  type SearchKind,
   SignInRequired,
   type TokenResponse,
   YOUTUBE_SCOPE,
@@ -90,6 +95,18 @@ export default class AccountService extends Service {
 
     this.signIn();
     await this.signingIn;
+  }
+
+  async search(query: string, kinds: SearchKind[]): Promise<Found[]> {
+    return this.#withToken((token) => search(token, query, kinds));
+  }
+
+  async likedSongs(): Promise<Found[]> {
+    return this.#withToken((token) => likedSongs(token));
+  }
+
+  async followedArtists(): Promise<Found[]> {
+    return this.#withToken((token) => followedArtists(token));
   }
 
   async playlists(): Promise<Playlist[]> {

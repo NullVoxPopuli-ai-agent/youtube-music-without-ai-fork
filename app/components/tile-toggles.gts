@@ -5,6 +5,7 @@ import { ToggleButton } from "nvp.ui/toggle-button";
 
 import StatsIcon from "~icons/material-symbols/bar-chart";
 import HistoryIcon from "~icons/material-symbols/history";
+import LibraryIcon from "~icons/material-symbols/library-music-outline";
 import SettingsIcon from "~icons/material-symbols/tune";
 
 import type TilesService from "#services/tiles.ts";
@@ -17,6 +18,16 @@ export class TileToggles extends Component {
 
   <template>
     <span class="toggles" role="group" aria-label="Show tiles">
+      <ToggleButton
+        @variant="bare"
+        @pressed={{this.tiles.shows "library"}}
+        @tooltip="Library"
+        @onClick={{fn this.tiles.toggle "library"}}
+        aria-label="Library"
+        data-test-toggle="library"
+      >
+        <LibraryIcon aria-hidden="true" />
+      </ToggleButton>
       <ToggleButton
         @variant="bare"
         @pressed={{this.tiles.shows "skipped"}}
@@ -53,6 +64,10 @@ export class TileToggles extends Component {
       .toggles {
         display: inline-flex;
         gap: var(--gap-1);
+      }
+
+      .toggles :global(.nvp__button) {
+        --button-padding-x: var(--padding-2);
       }
 
       .toggles :global(svg) {
