@@ -19,6 +19,12 @@ import type { ZoundhubArtist } from "#utils/zoundhub.ts";
 const RESTART_AFTER_SECONDS = 3;
 const AUTOPLAY_KEY = "radio-filter/autoplay";
 const SONGS_ONLY_KEY = "radio-filter/songs-only";
+const PROGRESS_KEY = "radio-filter/progress";
+
+interface Progress {
+  id: string;
+  time: number;
+}
 
 /**
  * "Name - Topic" channels hold YouTube's audio-only song versions.
@@ -112,6 +118,11 @@ export default class RadioService extends Service {
 
   #lastPlayed: string | undefined;
   #lastRecorded: string | undefined;
+
+  /**
+   * Where a song was before a reload.
+   */
+  #resume: Progress | undefined;
   #clock: ReturnType<typeof setInterval> | undefined;
 
   /**
@@ -325,8 +336,14 @@ export default class RadioService extends Service {
     this.player = player;
 
     const { list, seed } = this;
+    const progress = readStored<Progress>(PROGRESS_KEY);
 
-    if (list) this.#startList(list);
+    /**
+     * A reload goes on where the song was, when the URL still names that song.
+     */
+    if (seed && progress?.id === seed) this.#resume = progress;
+
+    if (list) this.#startList(list, seed);
     else if (seed) void waitForPromise(this.#startPreferringSong(seed, ++this.#step));
   }
 
@@ -394,7 +411,7 @@ export default class RadioService extends Service {
 
       if (other && other !== id) {
         seed = other;
-        this.urlState.update({ [PARAMS.seed]: seed });
+        this.urlState.replace({ [PARAMS.seed]: seed });
       }
     }
 
@@ -411,18 +428,27 @@ export default class RadioService extends Service {
     this.#append(generation, mixOf(seed), seed);
   }
 
-  #startList(list: string) {
+  /**
+   * Plays a list from its start, or from `at`, the song that the URL names after a reload.
+   */
+  #startList(list: string, at?: string) {
     const generation = ++this.#generation;
 
     this.queue = [];
     this.index = -1;
-    this.#append(generation, list, undefined, true);
+    this.#append(generation, list, undefined, true, at);
   }
 
   /**
    * Reads a list with the hidden player, and adds its songs to the end of the queue.
    */
-  #append(generation: number, list: string, without: string | undefined, playFirst = false) {
+  #append(
+    generation: number,
+    list: string,
+    without: string | undefined,
+    playFirst = false,
+    at?: string,
+  ) {
     const from = this.queue.length;
     const reading = this.reader.read(list).then((ids) => {
       if (generation !== this.#generation) return;
@@ -433,7 +459,11 @@ export default class RadioService extends Service {
       this.queue = this.queue.concat(added);
       this.#lookUp(this.queue.slice(Math.max(0, this.index)));
 
-      if (playFirst) this.#advance(from);
+      if (playFirst) {
+        const start = at ? this.queue.indexOf(at, from) : -1;
+
+        this.#advance(start >= 0 ? start : from);
+      }
     });
 
     this.reading = waitForPromise(reading);
@@ -512,7 +542,17 @@ export default class RadioService extends Service {
     if (!id || !this.player) return;
 
     this.index = index;
-    this.player.loadVideoById(id);
+
+    const resume = this.#resume?.id === id ? this.#resume.time : 0;
+
+    this.#resume = undefined;
+    this.player.loadVideoById(id, resume);
+
+    /**
+     * The URL names the song that plays, so a reload stays on it.
+     * `replace`, so the browser history gets no entry for each song.
+     */
+    this.urlState.replace({ [PARAMS.seed]: id });
     this.#lookUp(this.queue.slice(index));
     void this.#loadAspect(id);
     void this.ratings.refresh(id).catch(() => undefined);
@@ -522,7 +562,14 @@ export default class RadioService extends Service {
     const time = player.getCurrentTime();
     const duration = player.getDuration();
 
-    if (Math.floor(time) !== Math.floor(this.time)) this.time = time;
+    if (Math.floor(time) !== Math.floor(this.time)) {
+      this.time = time;
+
+      const id = this.current;
+
+      if (id && this.state === YT.PlayerState.PLAYING) writeStored(PROGRESS_KEY, { id, time });
+    }
+
     if (duration !== this.duration) this.duration = duration;
   }
 

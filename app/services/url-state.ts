@@ -25,6 +25,7 @@ export default class UrlStateService extends Service {
   @tracked pending: QueryParams = {};
 
   #frame: number | undefined;
+  #push = false;
   #resolveFrame: (() => void) | undefined;
 
   param(name: string): string | undefined {
@@ -40,6 +41,20 @@ export default class UrlStateService extends Service {
    * so a burst of writes is one transition after the last one.
    */
   update(changes: QueryParams) {
+    this.#push = true;
+    this.#write(changes);
+  }
+
+  /**
+   * Like `update`, but with `replaceWith`: the URL changes, and the browser history gets no
+   * new entry. For state that changes by itself, such as the song that plays.
+   * A burst with an `update` in it still adds an entry.
+   */
+  replace(changes: QueryParams) {
+    this.#write(changes);
+  }
+
+  #write(changes: QueryParams) {
     this.pending = { ...this.pending, ...changes };
 
     if (this.#frame === undefined) {
@@ -78,7 +93,14 @@ export default class UrlStateService extends Service {
       resolve?.();
     };
 
-    this.router.transitionTo({ queryParams: sent }).then(done, done);
+    const push = this.#push;
+
+    this.#push = false;
+
+    (push
+      ? this.router.transitionTo({ queryParams: sent })
+      : this.router.replaceWith({ queryParams: sent })
+    ).then(done, done);
   }
 
   willDestroy() {
