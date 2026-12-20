@@ -1,4 +1,4 @@
-# YouTube Music without AI
+# YouTube Music (without AI)
 
 A music radio that skips songs made by AI.
 

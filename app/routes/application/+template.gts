@@ -17,7 +17,7 @@ import { Workspace } from "#components/workspace.gts";
     <div class="app">
       <Header @position="auto" class="top">
         <:left>
-          <h1 class="name">Radio filter</h1>
+          <h1 class="name">YouTube Music (without AI)</h1>
           <LastSkipped />
         </:left>
         <:right>
