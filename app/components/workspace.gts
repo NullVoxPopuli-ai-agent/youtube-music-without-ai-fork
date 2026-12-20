@@ -237,16 +237,10 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
   }
 
   /**
-   * Each set of shown tiles has its own saved layout.
+   * The layout of the first visit, from the tiles that show at that time. After that, the saved
+   * layout counts, and a tile that opens splits the tile that last had the focus.
    */
-  get layoutKey() {
-    return `radio-filter/layout-4:${this.panes.slice(1).join(",")}`;
-  }
-
-  @cached
-  get defaultLayout() {
-    return defaultLayoutFor(this.panes);
-  }
+  defaultLayout = defaultLayoutFor(this.panes);
 
   /**
    * On a phone, a search shows first, then the song that plays.
@@ -266,23 +260,20 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
 
   <template>
     {{#if this.wide.matches}}
-      {{! A new key is a new TileTree, so that it reads the saved layout of that key. }}
-      {{#each (array this.layoutKey) as |storageKey|}}
-        <TileTree
-          @tiles={{this.panes}}
-          @storageKey={{storageKey}}
-          @defaultLayout={{this.defaultLayout}}
-          ...attributes
-          as |pane|
-        >
-          <PaneTile
-            @pane={{pane}}
-            @skips={{this.skips}}
-            @history={{this.history}}
-            @hide={{this.hide}}
-          />
-        </TileTree>
-      {{/each}}
+      <TileTree
+        @tiles={{this.panes}}
+        @storageKey="radio-filter/layout-5"
+        @defaultLayout={{this.defaultLayout}}
+        ...attributes
+        as |pane|
+      >
+        <PaneTile
+          @pane={{pane}}
+          @skips={{this.skips}}
+          @history={{this.history}}
+          @hide={{this.hide}}
+        />
+      </TileTree>
     {{else}}
       <div class="stack" ...attributes>
         {{#each this.stack as |pane|}}

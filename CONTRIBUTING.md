@@ -109,7 +109,7 @@ The app keeps its own queue, and gives the visible player one song at a time (`l
 
 ## Layout
 
-- On a wide screen, the tiles are an nvp.ui `TileTree`. Each set of shown tiles saves its own layout, under `radio-filter/layout-4:<tiles>`.
+- On a wide screen, the tiles are an nvp.ui `TileTree`. The layout is saved under `radio-filter/layout-5`. A tile that opens splits the tile that last had the focus, as in the nvp.ui demos.
 - Now playing always shows. Home and Up next show on the first visit. The header shows and hides every other tile, and a search opens the Search tile.
 - On a narrow screen, the tiles stack in one column.
 - The player box takes the shape of the video, so a vertical video gets a tall box, up to 60% of the screen height. The shape comes from the `oar2.jpg` thumbnail ("original aspect ratio"), because the IFrame API and oEmbed do not give it. YouTube does not document that thumbnail. Without it, the box is 16:9.
