@@ -5,6 +5,7 @@ import { ThemeToggle } from "nvp.ui/theme-toggle";
 import { AccountButton } from "#components/account-button.gts";
 import { AutoplayToggle } from "#components/autoplay-toggle.gts";
 import { HeaderMenu } from "#components/header-menu.gts";
+import { HeaderNowTitle } from "#components/header-now-title.gts";
 import { HeaderSearch } from "#components/header-search.gts";
 import { LastSkipped } from "#components/last-skipped.gts";
 import { Player } from "#components/player.gts";
@@ -19,6 +20,7 @@ import { Workspace } from "#components/workspace.gts";
       <Header @position="auto" class="top">
         <:left>
           <h1 class="name">YouTube Music (without AI)</h1>
+          <HeaderNowTitle class="now-title" />
           <LastSkipped />
         </:left>
         <:right>
@@ -95,6 +97,24 @@ import { Workspace } from "#components/workspace.gts";
     }
 
     /**
+     * The narrowest: the song that plays takes the place of the name. With no song, the name stays.
+     */
+    .now-title {
+      display: none;
+    }
+
+    @container (width < 36rem) {
+      .now-title {
+        display: flex;
+        flex: 1 1 0;
+      }
+
+      .name:has(+ .now-title) {
+        display: none;
+      }
+    }
+
+    /**
      * The name gives up room first: it shortens with "…", so the page never scrolls sideways.
      */
     .top :global(.nvp__header__left) {
@@ -112,32 +132,10 @@ import { Workspace } from "#components/workspace.gts";
     }
 
     /**
-     * On a phone, the buttons go to a second row instead of past the edge of the screen.
-     */
-    /**
      * The header text lines up with the tile titles: the space around the tiles plus the space in them.
      */
     .top {
       padding-inline: calc(2 * var(--padding-3) + var(--border-width));
-    }
-
-    @media (width < 30rem) {
-      .top {
-        flex-wrap: wrap;
-        row-gap: var(--gap-2);
-      }
-
-      .top :global(.nvp__header__right) {
-        flex-wrap: wrap;
-        row-gap: var(--gap-2);
-      }
-
-      /**
-       * At the bottom of a phone, the buttons need the room more than the name does.
-       */
-      .name {
-        display: none;
-      }
     }
 
     /**
