@@ -1,6 +1,7 @@
 import Component from "@glimmer/component";
 import { service } from "@ember/service";
 
+import { colorScheme } from "ember-primitives/color-scheme";
 import { Button } from "nvp.ui/button";
 import { Menu } from "nvp.ui/menu";
 
@@ -43,6 +44,15 @@ export class HeaderMenu extends Component {
      */
     if (opening && LIBRARY_TILES.includes(tile)) this.library.load(tile as LibrarySection);
   };
+
+  get dark() {
+    return colorScheme.current === "dark";
+  }
+
+  /**
+   * As the theme switch of nvp.ui does, which this item takes the place of on a narrow screen.
+   */
+  toggleTheme = () => colorScheme.update(this.dark ? "light" : "dark");
 
   toggleAutoplay = () => this.radio.setAutoplay(!this.radio.autoplay);
   toggleSongsOnly = () => this.radio.setSongsOnly(!this.radio.songsOnly);
@@ -99,6 +109,21 @@ export class HeaderMenu extends Component {
               />{{/if}}</span>
           Songs only
         </items.Item>
+        <div class="theme">
+          <items.Separator />
+          <items.Item
+            @onSelect={{this.toggleTheme}}
+            role="menuitemcheckbox"
+            aria-checked={{if this.dark "true" "false"}}
+            data-test-menu-theme
+          >
+            <span class="check">{{#if this.dark}}<CheckIcon
+                  class="icon"
+                  aria-hidden="true"
+                />{{/if}}</span>
+            Dark mode
+          </items.Item>
+        </div>
       </m.Content>
     </Menu>
 
@@ -113,6 +138,19 @@ export class HeaderMenu extends Component {
         font-size: 0.75rem;
         font-weight: 600;
         color: color-mix(in oklab, var(--color-text) 65%, transparent);
+      }
+
+      /**
+       * The theme switch is in the header, until the header has no room for it.
+       */
+      .theme {
+        display: none;
+      }
+
+      @container (width < 45rem) {
+        .theme {
+          display: contents;
+        }
       }
 
       .check {

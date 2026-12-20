@@ -31,7 +31,9 @@ import { Workspace } from "#components/workspace.gts";
             <HeaderMenu />
           </span>
           <AccountButton />
-          <ThemeToggle />
+          <span class="theme-toggle">
+            <ThemeToggle />
+          </span>
         </:right>
       </Header>
 
@@ -79,7 +81,31 @@ import { Workspace } from "#components/workspace.gts";
       }
     }
 
+    /**
+     * Narrower: the theme switch moves into the ⋮ menu.
+     */
+    .theme-toggle {
+      display: contents;
+    }
+
+    @container (width < 45rem) {
+      .theme-toggle {
+        display: none;
+      }
+    }
+
+    /**
+     * The name gives up room first: it shortens with "…", so the page never scrolls sideways.
+     */
+    .top :global(.nvp__header__left) {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+    }
+
     .name {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
       margin: 0;
       white-space: nowrap;
       font-size: 1.25rem;

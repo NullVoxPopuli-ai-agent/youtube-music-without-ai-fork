@@ -61,7 +61,7 @@ Search finds music only: songs, artists and albums. Check or uncheck Songs, Arti
 
 Click an artist or an album in the search results to open it in its own box.
 
-When the window is too narrow for all the buttons at the top, they move into a ⋮ menu there.
+When the window is too narrow for all the buttons at the top, they move into a ⋮ menu there. On a narrower window, the light and dark switch moves into that menu too, and on the narrowest, the search box becomes a search button that opens the Search box.
 
 On a computer, the last skipped song shows at the top left. Click it to see all skipped songs. On a phone, the buttons are at the bottom of the screen.
 
