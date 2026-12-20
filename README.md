@@ -57,7 +57,7 @@ YouTube Music makes a personal "Discover Mix" for you. The app cannot find it by
 
 After that, the mix is on Home under "Your mixes".
 
-Search finds music only: songs, artists and albums. Check or uncheck Songs, Artists and Albums in the Search box to choose what to look for. Songs are song versions only, unless you check "Include videos".
+Search finds music only: songs, artists and albums. Check or uncheck Songs, Artists and Albums in the Search box to choose what to look for. Songs are song versions only. Check "Videos" to also see music videos, in their own group.
 
 Click an artist or an album in the search results to open it in its own box.
 

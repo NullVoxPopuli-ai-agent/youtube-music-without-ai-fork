@@ -51,10 +51,19 @@ export class SearchResults extends Component {
     if (kind === "album") return results.albums;
     if (kind === "artist") return results.artists;
 
-    return this.search.includeVideos
-      ? results.songs
-      : results.songs.filter((song) => /\s-\sTopic$/i.test(song.channel));
+    return results.songs.filter((song) => /\s-\sTopic$/i.test(song.channel));
   };
+
+  /**
+   * The music videos: the songs that are not on a " - Topic" channel. Only with "Videos" checked.
+   */
+  get videos(): Found[] {
+    const results = this.state?.resolved;
+
+    if (!results || !this.search.includeVideos) return [];
+
+    return results.songs.filter((song) => !/\s-\sTopic$/i.test(song.channel));
+  }
 
   toggleVideos = (event: Event) => {
     this.search.setIncludeVideos((event.target as HTMLInputElement).checked);
@@ -73,7 +82,7 @@ export class SearchResults extends Component {
   }
 
   get albumSongs(): readonly string[] {
-    return this.search.includeVideos ? [] : (this.state?.resolved?.albumSongs ?? []);
+    return this.state?.resolved?.albumSongs ?? [];
   }
 
   open = (found: Found) => {
@@ -94,6 +103,7 @@ export class SearchResults extends Component {
 
   play = (found: Found) => {
     if (found.kind === "track") this.radio.playNow(found.id);
+    else if (found.kind === "artist" && found.seed) this.radio.start(found.seed);
     else if (found.kind === "artist") this.radio.playList(uploadsOf(found.channelId));
     else this.radio.playList(found.id);
   };
@@ -121,7 +131,7 @@ export class SearchResults extends Component {
               {{on "change" this.toggleVideos}}
               data-test-include-videos
             />
-            Include videos
+            Videos
           </label>
         </fieldset>
         <div class="row">
@@ -181,12 +191,7 @@ export class SearchResults extends Component {
               {{else if (and (eq kind "track") this.albumSongs.length)}}
                 {{! The songs of the albums fill in below. }}
               {{else}}
-                {{#if (and (eq kind "track") (not this.search.includeVideos))}}
-                  <p class="note">No song versions found. Check "Include videos" to see music
-                    videos.</p>
-                {{else}}
-                  <p class="note">No {{labelOf kind}} found.</p>
-                {{/if}}
+                <p class="note">No {{labelOf kind}} found.</p>
               {{/if}}
             {{/let}}
             {{#if (and (eq kind "track") this.albumSongs.length)}}
@@ -214,6 +219,35 @@ export class SearchResults extends Component {
             {{/if}}
           </section>
         {{/each}}
+        {{#if this.search.includeVideos}}
+          <section class="group" data-test-results="video">
+            <h3>Videos</h3>
+            {{#if this.videos.length}}
+              <ul class="list">
+                {{#each this.videos key="id" as |item|}}
+                  <li>
+                    <SongRow @id={{item.id}} as |skipped|>
+                      <span class="controls">
+                        {{#if skipped}}
+                          <span class="play"></span>
+                        {{else}}
+                          <Button
+                            class="play"
+                            @variant="bare"
+                            @onClick={{fn this.play item}}
+                          >Play</Button>
+                        {{/if}}
+                        <SongActions @id={{item.id}} />
+                      </span>
+                    </SongRow>
+                  </li>
+                {{/each}}
+              </ul>
+            {{else}}
+              <p class="note">No music videos found.</p>
+            {{/if}}
+          </section>
+        {{/if}}
       {{else if this.search.query}}
         <p class="note">Check at least one box to search.</p>
       {{/if}}

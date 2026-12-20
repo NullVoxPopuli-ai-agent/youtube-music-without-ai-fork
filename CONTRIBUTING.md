@@ -52,6 +52,7 @@ Each like or dislike costs 50 of the 10,000 quota units that the project gets ea
 
 Search and the library also use the YouTube Data API, with the same sign-in:
 
+- Search groups its song results by channel: song versions (" - Topic" channels) under Songs, and the others, the music videos, under Videos, which shows only with "Videos" checked. Artists are the " - Topic" channels when there are any, without " - Topic" in their name, and "Play" on an artist starts a radio from one of its songs, because a " - Topic" channel has no uploads list. The API has no filter for " - Topic" channels, so the song search itself is the same.
 - Search is music only. Songs are videos in YouTube's Music category (`videoCategoryId=10`), one `search.list` call of 100 units. Artists are the channels of those songs, at no extra cost. Albums are a second call of 100 units, only when Albums is checked, and keep only the playlists that YouTube made for albums (`OLAK5uy_`). A search runs only on submit, not when a checkbox changes.
 - Song and Video: a song on an artist's " - Topic" channel is the audio-only version. The Data API does not link the two versions, so the switch searches once (100 units) and keeps the pair in `localStorage`.
 - Home's "Top music videos" is the `mostPopular` chart of the Music category for the browser's country: 1 unit, on click.

@@ -189,6 +189,10 @@ export interface Found {
    */
   channelId: string;
   thumbnail: string | undefined;
+  /**
+   * For an artist from a search: one of its songs, to start a radio from.
+   */
+  seed?: string;
 }
 
 interface ApiItem {
@@ -269,6 +273,7 @@ function artistOfSong(song: Found): Found {
     title: song.channel.replace(/\s+-\s+Topic$/i, "").replace(/VEVO$/i, ""),
     channel: song.channel,
     thumbnail: undefined,
+    seed: song.id,
   };
 }
 
@@ -296,7 +301,7 @@ export async function search(
     : [];
   /**
    * One artist for each name: "Name - Topic" and the channel "Name" are the same artist.
-   * The artist's own channel wins, because its long videos are its music videos.
+   * The " - Topic" channel wins: it is the artist of YouTube Music, with the song versions.
    */
   const artists = new Map<string, Found>();
 
@@ -305,7 +310,7 @@ export async function search(
     const key = artist.title.toLocaleLowerCase();
     const known = artists.get(key);
 
-    if (!known || (/\s-\sTopic$/i.test(known.channel) && !/\s-\sTopic$/i.test(song.channel))) {
+    if (!known || (!/\s-\sTopic$/i.test(known.channel) && /\s-\sTopic$/i.test(song.channel))) {
       artists.set(key, artist);
     }
   }

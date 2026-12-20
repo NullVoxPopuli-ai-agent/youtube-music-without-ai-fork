@@ -40,8 +40,8 @@ export default class SearchService extends Service {
   kinds = trackedSet<SearchKind>(readStored<SearchKind[]>(KINDS_KEY) ?? SEARCH_KINDS);
 
   /**
-   * Music videos among the songs. Off, songs are song versions only.
-   * It filters the results that are already here, so it costs no search.
+   * A Videos group with the music videos: the results that are not on a " - Topic" channel.
+   * Songs are always song versions. It shows results that are already here, so it costs no search.
    */
   @tracked includeVideos = readStored<boolean>(VIDEOS_KEY) ?? false;
 
@@ -74,7 +74,7 @@ export default class SearchService extends Service {
     const songVersions = results.songs.filter((song) => TOPIC.test(song.channel));
     const artist = results.artists[0];
 
-    if (this.includeVideos || songVersions.length >= FEW_SONGS || !artist) return results;
+    if (songVersions.length >= FEW_SONGS || !artist) return results;
 
     try {
       const topicId = await this.browse.topicOf(

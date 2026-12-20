@@ -28,8 +28,11 @@ interface Signature {
 export class ArtistLink extends Component<Signature> {
   @service declare browse: BrowseService;
 
+  /**
+   * The artist's name, without " - Topic": that is the name of YouTube's channel, not of the artist.
+   */
   get label() {
-    return this.args.artist?.name ?? this.args.song?.author ?? "";
+    return (this.args.artist?.name ?? this.args.song?.author ?? "").replace(TOPIC, "");
   }
 
   /**
