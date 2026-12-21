@@ -7,12 +7,12 @@ const API = "https://musicbrainz.org/ws/2";
  * MusicBrainz allows one call per second from each address, and answers 503 to more.
  */
 const GAP_MS = 1100;
-const RETRIES = 2;
+const RETRIES = 1;
 
 /**
- * A busy MusicBrainz can keep a request open for minutes.
+ * A busy MusicBrainz can keep a request open for minutes. A quick "busy" is better than a long wait.
  */
-const TIMEOUT_MS = 15_000;
+const TIMEOUT_MS = 8000;
 
 let last: Promise<unknown> = Promise.resolve();
 
@@ -39,7 +39,11 @@ function getJson<T>(path: string): Promise<T> {
 
       if (response.ok) return (await response.json()) as T;
 
-      if (response.status !== 503 || attempt >= RETRIES) {
+      if (response.status === 503 && attempt >= RETRIES) {
+        throw new Error("MusicBrainz is busy. Try again later.");
+      }
+
+      if (response.status !== 503) {
         throw new Error(`MusicBrainz did not answer (${response.status}).`);
       }
 
