@@ -57,16 +57,16 @@ import { Workspace } from "#components/workspace.gts";
     .app {
       display: flex;
       flex-direction: column;
-      min-block-size: 100dvh;
+      block-size: 100dvh;
       container-type: inline-size;
     }
 
     /**
-     * The tiles take the free height, so that a header at the bottom sits at the bottom of the
-     * screen, also when the tiles are shorter than the screen. Sticky alone does not move it there.
+     * The tiles fill the window, as in a desktop app.
      */
     .tiles {
-      flex: 1 0 auto;
+      flex: 1;
+      min-block-size: 0;
     }
 
     /**
@@ -143,26 +143,10 @@ import { Workspace } from "#components/workspace.gts";
      * The header text lines up with the tile titles: the space around the tiles plus the space in them.
      */
     .top {
-      padding-inline: calc(2 * var(--padding-3) + var(--border-width));
+      padding-inline: calc(var(--gap-2) + var(--padding-3) + var(--border-width));
     }
 
-    /**
-     * The tiles fill the window, as in a desktop app.
-     */
     @media (width >= 60rem) {
-      .app {
-        block-size: 100dvh;
-      }
-
-      .tiles {
-        flex: 1;
-        min-block-size: 0;
-      }
-
-      .top {
-        padding-inline: calc(var(--gap-2) + var(--padding-3) + var(--border-width));
-      }
-
       /**
        * The buttons keep their room. The text on the left gets what is left, and shortens.
        */

@@ -15,8 +15,7 @@ import { SearchResults } from "#components/search-results.gts";
 import { SkipHistory } from "#components/skip-history.gts";
 import { Stats } from "#components/stats.gts";
 import { UpNext } from "#components/up-next.gts";
-import { OPTIONAL_TILES, type OptionalTile } from "#services/tiles.ts";
-import { MediaQuery } from "#utils/media-query.ts";
+import { OPTIONAL_TILES, type OptionalTile, STARTS_NARROW } from "#services/tiles.ts";
 
 import type { TOC } from "@ember/component/template-only";
 import type BrowseService from "#services/browse.ts";
@@ -74,9 +73,11 @@ function column(indexes: number[]): Layout | undefined {
 
 /**
  * Now playing on the left, Home over Up next in the middle, and the other tiles on the right.
- * The numbers are indexes in the list of tiles.
+ * On a narrow screen, one column. The numbers are indexes in the list of tiles.
  */
 function defaultLayoutFor(panes: readonly Pane[]): Layout {
+  if (STARTS_NARROW) return column(panes.map((_, index) => index)) as Layout;
+
   const middle: number[] = [];
   const right: number[] = [];
 
@@ -249,7 +250,7 @@ function titleOf(pane: Pane): string {
 }
 
 /**
- * The tiles of the app. On a wide screen, a drag on a title bar moves a tile,
+ * The tiles of the app. A drag on a title bar moves a tile,
  * and a drag on the line between two tiles resizes them.
  * The buttons in the header show and hide the tiles.
  */
@@ -258,8 +259,6 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
   @service declare history: HistoryService;
   @service declare skips: SkipsService;
   @service declare tiles: TilesService;
-
-  wide = new MediaQuery(this, "(width >= 60rem)");
 
   @cached
   get panes(): Pane[] {
@@ -274,77 +273,25 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
    */
   defaultLayout = defaultLayoutFor(this.panes);
 
-  /**
-   * On a phone, a search shows first, then the song that plays.
-   */
-  @cached
-  get stack(): Pane[] {
-    const { panes } = this;
-
-    return panes.includes("search")
-      ? (["search"] as Pane[]).concat(panes.filter((pane) => pane !== "search"))
-      : panes;
-  }
-
   hide = (tile: Pane) => {
     if (typeof tile !== "string") this.browse.close(tile);
     else if (tile !== "now-playing") this.tiles.hide(tile);
   };
 
   <template>
-    {{#if this.wide.matches}}
-      <TileTree
-        @tiles={{this.panes}}
-        @storageKey="radio-filter/layout-5"
-        @defaultLayout={{this.defaultLayout}}
-        ...attributes
-        as |pane|
-      >
-        <PaneTile
-          @pane={{pane}}
-          @skips={{this.skips}}
-          @history={{this.history}}
-          @hide={{this.hide}}
-        />
-      </TileTree>
-    {{else}}
-      <div class="stack" ...attributes>
-        {{#each this.stack as |pane|}}
-          <div class="slot" data-slot={{slotOf pane}}>
-            <PaneTile
-              @pane={{pane}}
-              @skips={{this.skips}}
-              @history={{this.history}}
-              @hide={{this.hide}}
-            />
-          </div>
-        {{/each}}
-      </div>
-    {{/if}}
-
-    <style scoped>
-      .stack {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        align-content: start;
-        gap: var(--gap-3);
-        padding: var(--padding-3);
-      }
-
-      /**
-       * Long lists scroll in their tile, so the tiles after them stay near.
-       */
-      .slot:is(
-        [data-slot="up-next"],
-        [data-slot="history"],
-        [data-slot="liked"],
-        [data-slot="playlists"],
-        [data-slot="artists"]
-      ) {
-        display: flex;
-        flex-direction: column;
-        max-block-size: 28rem;
-      }
-    </style>
+    <TileTree
+      @tiles={{this.panes}}
+      @storageKey="radio-filter/layout-5"
+      @defaultLayout={{this.defaultLayout}}
+      ...attributes
+      as |pane|
+    >
+      <PaneTile
+        @pane={{pane}}
+        @skips={{this.skips}}
+        @history={{this.history}}
+        @hide={{this.hide}}
+      />
+    </TileTree>
   </template>
 }
