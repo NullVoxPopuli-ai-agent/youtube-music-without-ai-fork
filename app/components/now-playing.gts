@@ -486,21 +486,20 @@ export class NowPlaying extends Component {
       }
 
       /**
-       * A short tile: the title and the artist on one line, and a small Song and Video switch
-       * under the buttons. The video keeps its 200px minimum.
+       * A short tile: the title and the artist on one line, and the Song and Video switch
+       * only in the ⋮ menu. Its messages stay, under the buttons. The video keeps its 200px minimum.
        */
       @container now-playing (height < 30rem) {
         .screen {
-          --below-screen: 11rem;
+          --below-screen: 8.5rem;
         }
 
         .switch {
           order: 1;
         }
 
-        .versions :global(.nvp__button) {
-          --button-padding-x: var(--padding-2);
-          font-size: 0.75rem;
+        .versions {
+          display: none;
         }
 
         .song {
@@ -525,19 +524,6 @@ export class NowPlaying extends Component {
 
         .tags {
           flex: none;
-        }
-      }
-
-      /**
-       * Shorter still: the switch is only in the ⋮ menu. Its messages stay.
-       */
-      @container now-playing (height < 24rem) {
-        .screen {
-          --below-screen: 8.5rem;
-        }
-
-        .versions {
-          display: none;
         }
       }
     </style>

@@ -67,34 +67,12 @@ module("Rendering | now playing", function (hooks) {
     assert.true(overflow() <= 0, `overflow is ${overflow()}px`);
   });
 
-  test("a short tile fits, with the switch under the buttons", async function (assert) {
+  test("a short tile fits, with no switch", async function (assert) {
     play(this);
 
     await render(
       <template>
         <div style="inline-size: 345px; block-size: 400px;">
-          <NowPlaying />
-        </div>
-      </template>,
-    );
-
-    const song = document.querySelector<HTMLElement>("[data-test-version='song']");
-    const button = document.querySelector<HTMLElement>("[data-test-play-pause]");
-
-    assert.dom(song).isVisible();
-    assert.true(
-      (song?.getBoundingClientRect().top ?? 0) > (button?.getBoundingClientRect().bottom ?? 0),
-      "the switch is under the buttons",
-    );
-    assert.true(overflow() <= 0, `overflow is ${overflow()}px`);
-  });
-
-  test("a shorter tile fits, with no switch", async function (assert) {
-    play(this);
-
-    await render(
-      <template>
-        <div style="inline-size: 345px; block-size: 360px;">
           <NowPlaying />
         </div>
       </template>,
