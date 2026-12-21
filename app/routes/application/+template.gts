@@ -19,7 +19,7 @@ import { Workspace } from "#components/workspace.gts";
     <div class="app">
       <Header @position="auto" class="top">
         <:left>
-          <h1 class="name">YouTube Music (without AI)</h1>
+          <h1 class="name">YT Music (without AI)</h1>
           <HeaderNowTitle class="now-title" />
           <LastSkipped />
         </:left>
