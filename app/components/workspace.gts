@@ -13,13 +13,14 @@ import { NowPlaying } from "#components/now-playing.gts";
 import { PlayHistory } from "#components/play-history.gts";
 import { SearchResults } from "#components/search-results.gts";
 import { SkipHistory } from "#components/skip-history.gts";
+import { SongCredits } from "#components/song-credits.gts";
 import { Stats } from "#components/stats.gts";
 import { UpNext } from "#components/up-next.gts";
 import { OPTIONAL_TILES, type OptionalTile, STARTS_NARROW } from "#services/tiles.ts";
 
 import type { TOC } from "@ember/component/template-only";
 import type BrowseService from "#services/browse.ts";
-import type { AlbumPage, ArtistPage, BrowsePage } from "#services/browse.ts";
+import type { AlbumPage, ArtistPage, BrowsePage, CreditsPage } from "#services/browse.ts";
 import type HistoryService from "#services/history.ts";
 import type SkipsService from "#services/skips.ts";
 import type TilesService from "#services/tiles.ts";
@@ -127,11 +128,13 @@ const PaneTile: TOC<{
         @closeLabel="Close {{page.title}}"
         data-pane={{page.key}}
       >
-        {{#let (artistOf page) (albumOf page) as |artist album|}}
+        {{#let (artistOf page) (albumOf page) (creditsOf page) as |artist album credits|}}
           {{#if artist}}
             <ArtistView @page={{artist}} />
           {{else if album}}
             <AlbumView @page={{album}} />
+          {{else if credits}}
+            <SongCredits @page={{credits}} />
           {{/if}}
         {{/let}}
       </Tile>
@@ -235,6 +238,10 @@ function artistOf(page: BrowsePage): ArtistPage | undefined {
 
 function albumOf(page: BrowsePage): AlbumPage | undefined {
   return page.kind === "album" ? page : undefined;
+}
+
+function creditsOf(page: BrowsePage): CreditsPage | undefined {
+  return page.kind === "credits" ? page : undefined;
 }
 
 function pageOf(pane: Pane): BrowsePage | undefined {

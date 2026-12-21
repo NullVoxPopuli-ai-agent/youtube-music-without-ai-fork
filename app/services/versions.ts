@@ -3,7 +3,7 @@ import Service, { service } from "@ember/service";
 
 import { type Found, songFromFound } from "#utils/google.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
-import { artistNameOf, isSongVersion, type Song } from "#utils/youtube.ts";
+import { artistNameOf, cleanTitle, isSongVersion, type Song, songTitleOf } from "#utils/youtube.ts";
 
 import type AccountService from "#services/account.ts";
 import type RadioService from "#services/radio.ts";
@@ -13,16 +13,6 @@ const STORAGE_KEY = "radio-filter/versions";
 export type Version = "song" | "video";
 
 /**
- * A title without "(Official Video)", "[4K]", "ft. …" and the like.
- */
-function cleanTitle(title: string): string {
-  return title
-    .replace(/\s*[([][^)\]]*[)\]]/g, "")
-    .replace(/\s+(ft|feat)\.?\s.*$/i, "")
-    .trim();
-}
-
-/**
  * The words of a title that both versions share, for comparing them.
  */
 function coreOf(title: string): string {
@@ -30,15 +20,6 @@ function coreOf(title: string): string {
     .toLocaleLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
-}
-
-/**
- * The title without "Artist - " in front, as music videos often have it.
- */
-function titleOf(song: Song): string {
-  const parts = song.title.split(" - ");
-
-  return parts.length > 1 ? parts.slice(1).join(" - ") : song.title;
 }
 
 /**
@@ -112,7 +93,7 @@ export default class VersionsService extends Service {
     if (known) return known;
 
     const found = await this.account.searchMusic(
-      `${artistNameOf(song.author)} ${cleanTitle(titleOf(song))}`,
+      `${artistNameOf(song.author)} ${cleanTitle(songTitleOf(song))}`,
     );
     const match = this.#pick(found, song, version);
 
@@ -127,7 +108,7 @@ export default class VersionsService extends Service {
   }
 
   #pick(found: Found[], song: Song, version: Version): Found | undefined {
-    const core = coreOf(titleOf(song));
+    const core = coreOf(songTitleOf(song));
 
     return found.find((item) => {
       if (item.id === song.id) return false;
@@ -136,7 +117,7 @@ export default class VersionsService extends Service {
 
       if (this.versionOf(itemSong) !== version) return false;
 
-      const itemCore = coreOf(titleOf(itemSong));
+      const itemCore = coreOf(songTitleOf(itemSong));
 
       return itemCore.includes(core) || core.includes(itemCore);
     });

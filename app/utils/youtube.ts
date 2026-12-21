@@ -86,6 +86,25 @@ export interface Song {
   channelId?: string;
 }
 
+/**
+ * A title without "(Official Video)", "[4K]", "ft. …" and the like.
+ */
+export function cleanTitle(title: string): string {
+  return title
+    .replace(/\s*[([][^)\]]*[)\]]/g, "")
+    .replace(/\s+(ft|feat)\.?\s.*$/i, "")
+    .trim();
+}
+
+/**
+ * The title without "Artist - " in front, as music videos often have it.
+ */
+export function songTitleOf(song: Song): string {
+  const parts = song.title.split(" - ");
+
+  return parts.length > 1 ? parts.slice(1).join(" - ") : song.title;
+}
+
 const TOPIC = /\s+-\s+Topic$/i;
 
 /**
