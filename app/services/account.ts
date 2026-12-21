@@ -64,9 +64,9 @@ export default class AccountService extends Service {
   /**
    * A read waits for a sign-in, because the browser opens Google's window only from a click.
    */
-  @tracked waitingForSignIn = false;
+  @tracked waitForSignIn: Promise<void> | undefined;
 
-  #waiters: (() => void)[] = [];
+  #signedIn: PromiseWithResolvers<void> | undefined;
 
   /**
    * When the token stops working, a minute early, so that no call runs with an old token.
@@ -159,12 +159,8 @@ export default class AccountService extends Service {
     this.#expiresAt = expiresAt;
     this.#expiry = setTimeout(() => (this.token = undefined), expiresAt - Date.now());
 
-    const waiters = this.#waiters;
-
-    this.#waiters = [];
-    this.waitingForSignIn = false;
-
-    for (const resolve of waiters) resolve();
+    this.#signedIn?.resolve();
+    this.#signedIn = undefined;
   }
 
   willDestroy() {
@@ -283,8 +279,12 @@ export default class AccountService extends Service {
     if (navigator.userActivation?.isActive) {
       await this.ensureSignedIn();
     } else {
-      this.waitingForSignIn = true;
-      await new Promise<void>((resolve) => this.#waiters.push(resolve));
+      if (!this.#signedIn) {
+        this.#signedIn = Promise.withResolvers<void>();
+        this.waitForSignIn = this.#signedIn.promise;
+      }
+
+      await this.#signedIn.promise;
     }
 
     const signedIn = this.liveToken;

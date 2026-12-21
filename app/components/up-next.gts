@@ -2,6 +2,7 @@ import Component from "@glimmer/component";
 import { service } from "@ember/service";
 
 import { Button } from "nvp.ui/button";
+import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { SongActions } from "#components/song-actions.gts";
 import { SongRow } from "#components/song-row.gts";
@@ -23,6 +24,18 @@ export class UpNext extends Component {
     const start = this.radio.index + 1;
 
     return this.radio.upNext.map((id, offset) => ({ id, index: start + offset }));
+  }
+
+  get waitingForSignIn() {
+    const { waitForSignIn } = this.account;
+
+    return waitForSignIn ? getPromiseState(waitForSignIn).isLoading : false;
+  }
+
+  get reading() {
+    const { reading } = this.radio;
+
+    return reading ? getPromiseState(reading).isLoading : false;
   }
 
   <template>
@@ -49,11 +62,13 @@ export class UpNext extends Component {
             </li>
           {{/each}}
         </ol>
-      {{else if this.account.waitingForSignIn}}
+      {{else if this.waitingForSignIn}}
         <p class="empty" data-test-sign-in-to-load>
           YouTube gives the songs of albums and playlists only after you sign in.
         </p>
         <Button @variant="primary" @onClick={{this.account.signIn}}>Sign in</Button>
+      {{else if this.reading}}
+        <p class="empty">Loading…</p>
       {{else}}
         <p class="empty">Songs that play next show here.</p>
       {{/if}}
