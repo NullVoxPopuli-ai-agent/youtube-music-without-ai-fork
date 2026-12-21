@@ -15,11 +15,18 @@ import type FlagsService from "#services/flags.ts";
 import type PlaylistsService from "#services/playlists.ts";
 import type RadioService from "#services/radio.ts";
 import type RatingsService from "#services/ratings.ts";
+import type VersionsService from "#services/versions.ts";
 import type { Rating } from "#utils/google.ts";
 
 interface Signature {
   Args: {
     id: string;
+
+    /**
+     * Adds the Song and Video switch of the song that plays.
+     * The Now playing tile hides its own switch when the tile is short.
+     */
+    versions?: boolean;
   };
 }
 
@@ -33,6 +40,7 @@ export class SongMenu extends Component<Signature> {
   @service declare ratings: RatingsService;
   @service declare radio: RadioService;
   @service declare browse: BrowseService;
+  @service declare versions: VersionsService;
 
   @tracked action: Promise<unknown> | undefined;
 
@@ -63,6 +71,19 @@ export class SongMenu extends Component<Signature> {
   rate = (rating: Rating) => {
     this.action = this.ratings.rate(this.args.id, this.rating === rating ? "none" : rating);
   };
+
+  /**
+   * The version to switch to. The switch searches for it, so it needs Google sign-in.
+   */
+  get otherVersion() {
+    if (!this.args.versions || !this.account.configured) return undefined;
+
+    const song = this.radio.songs.get(this.args.id);
+
+    if (!song) return undefined;
+
+    return this.versions.versionOf(song) === "song" ? "video" : "song";
+  }
 
   toggleFlag = () => this.flags.toggle(this.args.id);
 
@@ -103,6 +124,14 @@ export class SongMenu extends Component<Signature> {
         <items.Item @onSelect={{fn this.radio.start @id}} data-test-start-radio>
           Start radio
         </items.Item>
+        {{#if this.otherVersion}}
+          <items.Item
+            @onSelect={{fn this.versions.switchTo this.otherVersion}}
+            data-test-menu-version={{this.otherVersion}}
+          >
+            {{if (eq this.otherVersion "video") "Switch to video" "Switch to song"}}
+          </items.Item>
+        {{/if}}
         <items.Separator />
         {{#if this.account.configured}}
           <items.Item @onSelect={{fn this.rate "like"}}>

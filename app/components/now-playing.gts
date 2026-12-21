@@ -281,7 +281,7 @@ export class NowPlaying extends Component {
         </span>
         <span class="end">
           {{#if this.radio.current}}
-            <SongMenu @id={{this.radio.current}} />
+            <SongMenu @id={{this.radio.current}} @versions={{true}} />
           {{/if}}
         </span>
       </div>
@@ -312,7 +312,7 @@ export class NowPlaying extends Component {
        */
       .now {
         block-size: 100%;
-        container-type: size;
+        container: now-playing / size;
       }
 
       .now > .screen {
@@ -483,6 +483,62 @@ export class NowPlaying extends Component {
         margin: 0;
         color: var(--color-danger);
         text-align: center;
+      }
+
+      /**
+       * A short tile: the title and the artist on one line, and a small Song and Video switch
+       * under the buttons. The video keeps its 200px minimum.
+       */
+      @container now-playing (height < 30rem) {
+        .screen {
+          --below-screen: 11rem;
+        }
+
+        .switch {
+          order: 1;
+        }
+
+        .versions :global(.nvp__button) {
+          --button-padding-x: var(--padding-2);
+          font-size: 0.75rem;
+        }
+
+        .song {
+          display: flex;
+          justify-content: center;
+          align-items: baseline;
+          gap: var(--gap-2);
+        }
+
+        .title {
+          font-size: 1rem;
+        }
+
+        .author {
+          flex: none;
+          max-inline-size: 40%;
+        }
+
+        .author::before {
+          content: "· ";
+        }
+
+        .tags {
+          flex: none;
+        }
+      }
+
+      /**
+       * Shorter still: the switch is only in the ⋮ menu. Its messages stay.
+       */
+      @container now-playing (height < 24rem) {
+        .screen {
+          --below-screen: 8.5rem;
+        }
+
+        .versions {
+          display: none;
+        }
       }
     </style>
   </template>
