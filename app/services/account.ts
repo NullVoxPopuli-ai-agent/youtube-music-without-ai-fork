@@ -38,6 +38,11 @@ import type { Song } from "#utils/youtube.ts";
 
 const TOKEN_KEY = "radio-filter/token";
 
+/**
+ * Why a control that needs Google is off, when the build has no OAuth client.
+ */
+const NOT_CONFIGURED = "Google sign-in is not set up for this app yet";
+
 interface SavedToken {
   token: string;
   expiresAt: number;
@@ -77,6 +82,13 @@ export default class AccountService extends Service {
 
   get configured() {
     return GOOGLE_CLIENT_ID !== undefined;
+  }
+
+  /**
+   * Why a control that needs Google is off, for its `@disabled`.
+   */
+  get notConfigured(): string | undefined {
+    return this.configured ? undefined : NOT_CONFIGURED;
   }
 
   get signedIn() {
@@ -172,8 +184,7 @@ export default class AccountService extends Service {
     const token = this.token;
 
     clearTimeout(this.#expiry);
-    this.token = undefined;
-    writeSession(TOKEN_KEY, undefined);
+    this.#drop();
 
     if (token) void loadGoogleIdentity().then((google) => google.accounts.oauth2.revoke(token));
   };
@@ -274,7 +285,7 @@ export default class AccountService extends Service {
     const token = this.liveToken;
 
     if (token) return token;
-    if (!this.configured) throw new Error("Google sign-in is not set up for this app yet.");
+    if (!this.configured) throw new Error(`${NOT_CONFIGURED}.`);
 
     if (navigator.userActivation?.isActive) {
       await this.ensureSignedIn();
@@ -300,7 +311,7 @@ export default class AccountService extends Service {
   async #withToken<T>(call: (token: string) => Promise<T>): Promise<T> {
     const token = this.liveToken;
 
-    if (!token) throw new SignInRequired("Sign in to rate songs on YouTube.");
+    if (!token) throw new SignInRequired("Sign in with Google first.");
 
     try {
       return await call(token);

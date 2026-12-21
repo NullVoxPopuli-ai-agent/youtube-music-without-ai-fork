@@ -1,4 +1,4 @@
-import type { Song } from "#utils/youtube.ts";
+import { artistNameOf, isTopicChannel, type Song } from "#utils/youtube.ts";
 
 /**
  * The OAuth client of this app, from the Google Cloud console.
@@ -73,38 +73,94 @@ export type Rating = "like" | "dislike" | "none";
 
 export class SignInRequired extends Error {}
 
+const API = "https://www.googleapis.com/youtube/v3";
+
+interface Call {
+  /**
+   * The message for a token that Google refused.
+   */
+  signIn: string;
+  /**
+   * The message for another failure, when YouTube's answer has none. The status goes after it.
+   */
+  failed: string;
+  method?: "GET" | "POST";
+  /**
+   * Sent as JSON.
+   */
+  body?: unknown;
+}
+
 /**
- * Sets the rating of a video for the signed-in account, with the YouTube Data API.
- * A rating costs 50 of the 10,000 quota units that a project gets each day.
+ * One call to the YouTube Data API with the sign-in token.
  */
-export async function rateVideo(token: string, id: string, rating: Rating): Promise<void> {
-  const url = `https://www.googleapis.com/youtube/v3/videos/rate?id=${encodeURIComponent(id)}&rating=${rating}`;
+async function request(token: string, url: string, call: Call): Promise<Response> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+
+  if (call.body !== undefined) headers["Content-Type"] = "application/json";
+
   const response = await fetch(url, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
+    method: call.method ?? "GET",
+    headers,
+    body: call.body === undefined ? undefined : JSON.stringify(call.body),
   });
 
-  if (response.status === 401) throw new SignInRequired("Sign in again to send dislikes.");
+  if (response.status === 401) throw new SignInRequired(call.signIn);
 
   if (!response.ok) {
     const body = (await response.json().catch(() => undefined)) as
       { error?: { message?: string } } | undefined;
 
-    throw new Error(body?.error?.message ?? `YouTube refused the rating (${response.status}).`);
+    throw new Error(body?.error?.message ?? `${call.failed} (${response.status}).`);
   }
+
+  return response;
+}
+
+/**
+ * A read from the Data API. `what` names the data in the error messages.
+ */
+async function getJson<T>(token: string, url: string, what: string): Promise<T> {
+  const response = await request(token, url, {
+    signIn: `Sign in again to see ${what}.`,
+    failed: `YouTube did not give ${what}`,
+  });
+
+  return (await response.json()) as T;
+}
+
+interface Thumbnails {
+  default?: { url: string };
+  medium?: { url: string };
+}
+
+function thumbnailOf(thumbnails: Thumbnails | undefined): string | undefined {
+  return thumbnails?.medium?.url ?? thumbnails?.default?.url;
+}
+
+/**
+ * Sets the rating of a video for the signed-in account, with the YouTube Data API.
+ * A rating costs 50 of the 10,000 quota units that a project gets each day.
+ */
+export async function rateVideo(token: string, id: string, rating: Rating): Promise<void> {
+  const params = new URLSearchParams({ id, rating });
+
+  await request(token, `${API}/videos/rate?${params}`, {
+    method: "POST",
+    signIn: "Sign in again to send dislikes.",
+    failed: "YouTube refused the rating",
+  });
 }
 
 /**
  * The rating of a video by the signed-in account. It costs 1 quota unit.
  */
 export async function getRating(token: string, id: string): Promise<Rating> {
-  const url = `https://www.googleapis.com/youtube/v3/videos/getRating?id=${encodeURIComponent(id)}`;
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-
-  if (response.status === 401) throw new SignInRequired("Sign in again to rate songs.");
-  if (!response.ok) throw new Error(`YouTube did not give the rating (${response.status}).`);
-
-  const body = (await response.json()) as { items?: { rating?: string }[] };
+  const body = await getJson<{ items?: { rating?: string }[] }>(
+    token,
+    `${API}/videos/getRating?${new URLSearchParams({ id })}`,
+    "the rating",
+  );
   const rating = body.items?.[0]?.rating;
 
   return rating === "like" || rating === "dislike" ? rating : "none";
@@ -121,29 +177,23 @@ export interface Playlist {
  * The playlists of the signed-in account, up to 50. It costs 1 quota unit.
  */
 export async function listPlaylists(token: string): Promise<Playlist[]> {
-  const url =
-    "https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&mine=true&maxResults=50";
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-
-  if (response.status === 401) throw new SignInRequired("Sign in again to see your playlists.");
-  if (!response.ok) throw new Error(`YouTube did not give the playlists (${response.status}).`);
-
-  const body = (await response.json()) as {
+  const body = await getJson<{
     items?: {
       id: string;
-      snippet: {
-        title: string;
-        thumbnails?: { medium?: { url: string }; default?: { url: string } };
-      };
+      snippet: { title: string; thumbnails?: Thumbnails };
       contentDetails: { itemCount: number };
     }[];
-  };
+  }>(
+    token,
+    `${API}/playlists?part=snippet,contentDetails&mine=true&maxResults=50`,
+    "your playlists",
+  );
 
   return (body.items ?? []).map((item) => ({
     id: item.id,
     title: item.snippet.title,
     count: item.contentDetails.itemCount,
-    thumbnail: item.snippet.thumbnails?.medium?.url ?? item.snippet.thumbnails?.default?.url,
+    thumbnail: thumbnailOf(item.snippet.thumbnails),
   }));
 }
 
@@ -151,22 +201,12 @@ export async function listPlaylists(token: string): Promise<Playlist[]> {
  * Adds a video to the end of a playlist. It costs 50 quota units.
  */
 export async function addToPlaylist(token: string, playlistId: string, videoId: string) {
-  const response = await fetch("https://www.googleapis.com/youtube/v3/playlistItems?part=snippet", {
+  await request(token, `${API}/playlistItems?part=snippet`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      snippet: { playlistId, resourceId: { kind: "youtube#video", videoId } },
-    }),
+    body: { snippet: { playlistId, resourceId: { kind: "youtube#video", videoId } } },
+    signIn: "Sign in again to add to a playlist.",
+    failed: "YouTube did not add the song",
   });
-
-  if (response.status === 401) throw new SignInRequired("Sign in again to add to a playlist.");
-
-  if (!response.ok) {
-    const body = (await response.json().catch(() => undefined)) as
-      { error?: { message?: string } } | undefined;
-
-    throw new Error(body?.error?.message ?? `YouTube did not add the song (${response.status}).`);
-  }
 }
 
 export type SearchKind = "artist" | "album" | "track";
@@ -203,7 +243,7 @@ interface ApiItem {
     channelId: string;
     categoryId?: string;
     resourceId?: { channelId?: string };
-    thumbnails?: { default?: { url: string }; medium?: { url: string } };
+    thumbnails?: Thumbnails;
   };
 }
 
@@ -213,7 +253,7 @@ function foundOf(item: ApiItem): Found | undefined {
     title: snippet.title,
     channel: snippet.channelTitle,
     channelId: snippet.channelId,
-    thumbnail: snippet.thumbnails?.medium?.url ?? snippet.thumbnails?.default?.url,
+    thumbnail: thumbnailOf(snippet.thumbnails),
   };
 
   if (typeof item.id === "string") return { ...base, kind: "track", id: item.id };
@@ -230,21 +270,6 @@ function foundOf(item: ApiItem): Found | undefined {
   }
 
   return undefined;
-}
-
-async function getJson<T>(token: string, url: string, what: string): Promise<T> {
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-
-  if (response.status === 401) throw new SignInRequired(`Sign in again to see ${what}.`);
-
-  if (!response.ok) {
-    const body = (await response.json().catch(() => undefined)) as
-      { error?: { message?: string } } | undefined;
-
-    throw new Error(body?.error?.message ?? `YouTube did not give ${what} (${response.status}).`);
-  }
-
-  return (await response.json()) as T;
 }
 
 /**
@@ -270,7 +295,7 @@ function artistOfSong(song: Found): Found {
     kind: "artist",
     id: song.channelId,
     channelId: song.channelId,
-    title: song.channel.replace(/\s+-\s+Topic$/i, "").replace(/VEVO$/i, ""),
+    title: artistNameOf(song.channel),
     channel: song.channel,
     thumbnail: undefined,
     seed: song.id,
@@ -291,14 +316,8 @@ export async function search(
   kinds: SearchKind[],
 ): Promise<SearchResults> {
   const wantsSongs = kinds.includes("track") || kinds.includes("artist");
-  const songs = wantsSongs
-    ? await searchItems(token, { q: query, type: "video", videoCategoryId: MUSIC_CATEGORY })
-    : [];
-  const albums = kinds.includes("album")
-    ? (await searchItems(token, { q: query, type: "playlist" })).filter(
-        (found) => found.kind === "album",
-      )
-    : [];
+  const songs = wantsSongs ? await searchMusic(token, query) : [];
+  const albums = kinds.includes("album") ? await searchAlbums(token, query) : [];
   /**
    * One artist for each name: "Name - Topic" and the channel "Name" are the same artist.
    * The " - Topic" channel wins: it is the artist of YouTube Music, with the song versions.
@@ -310,7 +329,7 @@ export async function search(
     const key = artist.title.toLocaleLowerCase();
     const known = artists.get(key);
 
-    if (!known || (!/\s-\sTopic$/i.test(known.channel) && /\s-\sTopic$/i.test(song.channel))) {
+    if (!known || (!isTopicChannel(known.channel) && isTopicChannel(song.channel))) {
       artists.set(key, artist);
     }
   }
@@ -333,7 +352,7 @@ export async function searchItems(token: string, query: Record<string, string>):
   const params = new URLSearchParams({ part: "snippet", maxResults: "25", ...query });
   const body = await getJson<{ items?: ApiItem[] }>(
     token,
-    `https://www.googleapis.com/youtube/v3/search?${params}`,
+    `${API}/search?${params}`,
     "the search results",
   );
 
@@ -371,7 +390,7 @@ export function textOf(html: string): string {
 export async function likedSongs(token: string): Promise<Found[]> {
   const body = await getJson<{ items?: ApiItem[] }>(
     token,
-    "https://www.googleapis.com/youtube/v3/videos?part=snippet&myRating=like&maxResults=50",
+    `${API}/videos?part=snippet&myRating=like&maxResults=50`,
     "your liked songs",
   );
 
@@ -386,7 +405,7 @@ export async function likedSongs(token: string): Promise<Found[]> {
 export async function followedArtists(token: string): Promise<Found[]> {
   const body = await getJson<{ items?: ApiItem[] }>(
     token,
-    "https://www.googleapis.com/youtube/v3/subscriptions?part=snippet&mine=true&maxResults=50&order=alphabetical",
+    `${API}/subscriptions?part=snippet&mine=true&maxResults=50&order=alphabetical`,
     "the artists that you follow",
   );
 
@@ -402,7 +421,7 @@ export async function followedArtists(token: string): Promise<Found[]> {
         channelId,
         title: item.snippet.title,
         channel: item.snippet.title,
-        thumbnail: item.snippet.thumbnails?.medium?.url ?? item.snippet.thumbnails?.default?.url,
+        thumbnail: thumbnailOf(item.snippet.thumbnails),
       },
     ];
   });
@@ -425,7 +444,7 @@ async function musicChannels(token: string, ids: string[]): Promise<Set<string>>
   const params = new URLSearchParams({ part: "topicDetails", id: ids.join(","), maxResults: "50" });
   const body = await getJson<{
     items?: { id: string; topicDetails?: { topicCategories?: string[] } }[];
-  }>(token, `https://www.googleapis.com/youtube/v3/channels?${params}`, "the artists");
+  }>(token, `${API}/channels?${params}`, "the artists");
 
   return new Set(
     (body.items ?? [])
@@ -470,11 +489,7 @@ export interface VideoDetails {
 export async function videoDetails(token: string, id: string): Promise<VideoDetails | undefined> {
   const body = await getJson<{
     items?: { snippet: { channelId: string; channelTitle: string; description?: string } }[];
-  }>(
-    token,
-    `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${encodeURIComponent(id)}`,
-    "the song",
-  );
+  }>(token, `${API}/videos?part=snippet&id=${encodeURIComponent(id)}`, "the song");
   const snippet = body.items?.[0]?.snippet;
 
   return snippet
@@ -497,7 +512,7 @@ export async function channelPlaylists(token: string, channelId: string): Promis
       id: string;
       snippet: ApiItem["snippet"];
     }[];
-  }>(token, `https://www.googleapis.com/youtube/v3/playlists?${params}`, "the albums");
+  }>(token, `${API}/playlists?${params}`, "the albums");
 
   return (body.items ?? []).flatMap(
     (item) =>
@@ -567,7 +582,7 @@ export async function topMusic(token: string, regionCode: string): Promise<Found
   });
   const body = await getJson<{ items?: ApiItem[] }>(
     token,
-    `https://www.googleapis.com/youtube/v3/videos?${params}`,
+    `${API}/videos?${params}`,
     "the top music videos",
   );
 
@@ -592,7 +607,7 @@ interface PlaylistItem {
     resourceId: { videoId?: string };
     videoOwnerChannelTitle?: string;
     videoOwnerChannelId?: string;
-    thumbnails?: { default?: { url: string }; medium?: { url: string } };
+    thumbnails?: Thumbnails;
   };
 }
 
@@ -611,7 +626,7 @@ export async function playlistSongs(token: string, list: string): Promise<Song[]
 
     const body = await getJson<{ items?: PlaylistItem[]; nextPageToken?: string }>(
       token,
-      `https://www.googleapis.com/youtube/v3/playlistItems?${params}`,
+      `${API}/playlistItems?${params}`,
       "the songs of the list",
     );
 
@@ -624,7 +639,7 @@ export async function playlistSongs(token: string, list: string): Promise<Song[]
         id,
         title: snippet.title,
         author: snippet.videoOwnerChannelTitle,
-        thumbnail: snippet.thumbnails?.medium?.url ?? snippet.thumbnails?.default?.url,
+        thumbnail: thumbnailOf(snippet.thumbnails),
         channelId: snippet.videoOwnerChannelId,
       });
     }
@@ -667,7 +682,7 @@ export async function videosById(token: string, ids: readonly string[]): Promise
       snippet: ApiItem["snippet"];
       player?: { embedWidth?: string | number; embedHeight?: string | number };
     }[];
-  }>(token, `https://www.googleapis.com/youtube/v3/videos?${params}`, "the songs");
+  }>(token, `${API}/videos?${params}`, "the songs");
 
   return (body.items ?? []).map((item) => {
     const width = Number(item.player?.embedWidth);
@@ -678,7 +693,7 @@ export async function videosById(token: string, ids: readonly string[]): Promise
         id: item.id,
         title: item.snippet.title,
         author: item.snippet.channelTitle,
-        thumbnail: item.snippet.thumbnails?.medium?.url ?? item.snippet.thumbnails?.default?.url,
+        thumbnail: thumbnailOf(item.snippet.thumbnails),
         channelId: item.snippet.channelId,
       },
       aspect: width > 0 && height > 0 ? width / height : undefined,

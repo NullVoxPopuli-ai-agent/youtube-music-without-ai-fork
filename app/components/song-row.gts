@@ -5,11 +5,11 @@ import { Badge } from "nvp.ui/badge";
 
 import { ArtistLink } from "#components/artist-link.gts";
 import { aiLabel } from "#utils/ammit.ts";
+import { isSongVersion, type Song } from "#utils/youtube.ts";
 
 import type FlagsService from "#services/flags.ts";
 import type RadioService from "#services/radio.ts";
 import type RatingsService from "#services/ratings.ts";
-import type { Song } from "#utils/youtube.ts";
 
 interface Signature {
   Element: HTMLDivElement;
@@ -72,7 +72,7 @@ export class SongRow extends Component<Signature> {
   get video() {
     const { song } = this;
 
-    return this.radio.songsOnly && song ? !/\s-\sTopic$/i.test(song.author) : false;
+    return this.radio.songsOnly && song ? !isSongVersion(song) : false;
   }
 
   get hasBadges() {
@@ -183,7 +183,7 @@ export class SongRow extends Component<Signature> {
       .author,
       .muted {
         font-size: 0.875rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       .badges {

@@ -1,10 +1,7 @@
 import Component from "@glimmer/component";
 import { service } from "@ember/service";
 
-import { Button } from "nvp.ui/button";
-
-import { SongActions } from "#components/song-actions.gts";
-import { SongRow } from "#components/song-row.gts";
+import { PlayableSong } from "#components/playable-song.gts";
 
 import type HistoryService from "#services/history.ts";
 import type RadioService from "#services/radio.ts";
@@ -34,21 +31,9 @@ export class PlayHistory extends Component {
         <ol class="list">
           {{#each this.history.entries as |entry|}}
             <li>
-              <SongRow @id={{entry.song.id}} @song={{entry.song}} as |skipped|>
-                <span class="controls">
-                  <span class="when">{{when entry.at}}</span>
-                  {{#if skipped}}
-                    <span class="play"></span>
-                  {{else}}
-                    <Button
-                      class="play"
-                      @variant="bare"
-                      @onClick={{fn this.radio.playNow entry.song.id}}
-                    >Play</Button>
-                  {{/if}}
-                  <SongActions @id={{entry.song.id}} />
-                </span>
-              </SongRow>
+              <PlayableSong @id={{entry.song.id}} @song={{entry.song}}>
+                <span class="when">{{when entry.at}}</span>
+              </PlayableSong>
             </li>
           {{/each}}
         </ol>
@@ -64,20 +49,10 @@ export class PlayHistory extends Component {
         list-style: none;
       }
 
-      .controls {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--gap-1);
-      }
-
-      .controls .play {
-        min-inline-size: 3.5rem;
-      }
-
       .when,
       .empty {
         font-size: 0.8125rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       .empty {

@@ -88,7 +88,7 @@ export class SkipHistory extends Component {
       .author,
       .empty {
         font-size: 0.875rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       .author a {

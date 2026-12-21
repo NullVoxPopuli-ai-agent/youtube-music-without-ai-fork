@@ -5,10 +5,12 @@ import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { FoundRow } from "#components/found-row.gts";
-import { SongActions } from "#components/song-actions.gts";
-import { SongRow } from "#components/song-row.gts";
+import { PlayableSong } from "#components/playable-song.gts";
+import { artistOfChannel } from "#services/browse.ts";
 import { SEARCH_KINDS } from "#services/search.ts";
+import { messageOf } from "#utils/errors.ts";
 import { uploadsOf } from "#utils/google.ts";
+import { artistNameOf, isTopicChannel } from "#utils/youtube.ts";
 
 import type BrowseService from "#services/browse.ts";
 import type RadioService from "#services/radio.ts";
@@ -36,11 +38,7 @@ export class SearchResults extends Component {
   }
 
   get error() {
-    const error = this.state?.error;
-
-    return error
-      ? ((error.original as Error | undefined)?.message ?? "The search did not work.")
-      : undefined;
+    return messageOf(this.state?.error, "The search did not work.");
   }
 
   of = (kind: SearchKind): Found[] => {
@@ -51,7 +49,7 @@ export class SearchResults extends Component {
     if (kind === "album") return results.albums;
     if (kind === "artist") return results.artists;
 
-    return results.songs.filter((song) => /\s-\sTopic$/i.test(song.channel));
+    return results.songs.filter((song) => isTopicChannel(song.channel));
   };
 
   /**
@@ -62,7 +60,7 @@ export class SearchResults extends Component {
 
     if (!results || !this.search.includeVideos) return [];
 
-    return results.songs.filter((song) => !/\s-\sTopic$/i.test(song.channel));
+    return results.songs.filter((song) => !isTopicChannel(song.channel));
   }
 
   toggleVideos = (event: Event) => {
@@ -87,16 +85,12 @@ export class SearchResults extends Component {
 
   open = (found: Found) => {
     if (found.kind === "artist") {
-      this.browse.openArtist(
-        /\s-\sTopic$/i.test(found.channel)
-          ? { name: found.title, topicId: found.channelId }
-          : { name: found.title, channelId: found.channelId },
-      );
+      this.browse.openArtist(artistOfChannel(found.title, found.channel, found.channelId));
     } else {
       this.browse.openAlbum({
         list: found.id,
         title: found.title,
-        artist: { name: found.channel.replace(/\s+-\s+Topic$/i, ""), topicId: found.channelId },
+        artist: { name: artistNameOf(found.channel), topicId: found.channelId },
       });
     }
   };
@@ -164,20 +158,7 @@ export class SearchResults extends Component {
                   {{#each found key="id" as |item|}}
                     <li>
                       {{#if (eq item.kind "track")}}
-                        <SongRow @id={{item.id}} as |skipped|>
-                          <span class="controls">
-                            {{#if skipped}}
-                              <span class="play"></span>
-                            {{else}}
-                              <Button
-                                class="play"
-                                @variant="bare"
-                                @onClick={{fn this.play item}}
-                              >Play</Button>
-                            {{/if}}
-                            <SongActions @id={{item.id}} />
-                          </span>
-                        </SongRow>
+                        <PlayableSong @id={{item.id}} />
                       {{else}}
                         <FoundRow
                           @found={{item}}
@@ -199,20 +180,7 @@ export class SearchResults extends Component {
               <ul class="list" data-test-album-songs>
                 {{#each this.albumSongs key="@identity" as |id|}}
                   <li>
-                    <SongRow @id={{id}} as |skipped|>
-                      <span class="controls">
-                        {{#if skipped}}
-                          <span class="play"></span>
-                        {{else}}
-                          <Button
-                            class="play"
-                            @variant="bare"
-                            @onClick={{fn this.radio.playNow id}}
-                          >Play</Button>
-                        {{/if}}
-                        <SongActions @id={{id}} />
-                      </span>
-                    </SongRow>
+                    <PlayableSong @id={{id}} />
                   </li>
                 {{/each}}
               </ul>
@@ -226,20 +194,7 @@ export class SearchResults extends Component {
               <ul class="list">
                 {{#each this.videos key="id" as |item|}}
                   <li>
-                    <SongRow @id={{item.id}} as |skipped|>
-                      <span class="controls">
-                        {{#if skipped}}
-                          <span class="play"></span>
-                        {{else}}
-                          <Button
-                            class="play"
-                            @variant="bare"
-                            @onClick={{fn this.play item}}
-                          >Play</Button>
-                        {{/if}}
-                        <SongActions @id={{item.id}} />
-                      </span>
-                    </SongRow>
+                    <PlayableSong @id={{item.id}} />
                   </li>
                 {{/each}}
               </ul>
@@ -313,23 +268,13 @@ export class SearchResults extends Component {
         margin: var(--gap-2) 0 var(--gap-1);
         font-size: 0.8125rem;
         font-weight: 600;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
-      }
-
-      .controls {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--gap-1);
-      }
-
-      .controls .play {
-        min-inline-size: 3.5rem;
+        color: var(--color-muted-text);
       }
 
       .note {
         margin: 0;
         font-size: 0.875rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       .error {

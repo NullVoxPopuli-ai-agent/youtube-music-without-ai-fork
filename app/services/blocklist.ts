@@ -83,6 +83,15 @@ export default class BlocklistService extends Service {
     return !this.allowed.has(artist.id) && !this.allowed.has(artistKey(artist.name));
   }
 
+  /**
+   * The listed artist of a video, when the radio skips their songs.
+   */
+  blockedArtistOf(video: Video): ListedArtist | undefined {
+    const artist = this.find(video);
+
+    return artist && this.blocks(artist) ? artist : undefined;
+  }
+
   allow(artist: ListedArtist) {
     this.allowed.add(artist.id);
     writeStored(ALLOWED_KEY, Array.from(this.allowed));

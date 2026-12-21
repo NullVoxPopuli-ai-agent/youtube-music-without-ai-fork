@@ -1,11 +1,12 @@
 import Component from "@glimmer/component";
 import { service } from "@ember/service";
 
+import { artistOfChannel } from "#services/browse.ts";
+import { artistNameOf } from "#utils/youtube.ts";
+
 import type BrowseService from "#services/browse.ts";
 import type { ArtistRef } from "#services/browse.ts";
 import type { Song } from "#utils/youtube.ts";
-
-const TOPIC = /\s+-\s+Topic$/i;
 
 interface Signature {
   Element: HTMLButtonElement;
@@ -32,7 +33,9 @@ export class ArtistLink extends Component<Signature> {
    * The artist's name, without " - Topic": that is the name of YouTube's channel, not of the artist.
    */
   get label() {
-    return (this.args.artist?.name ?? this.args.song?.author ?? "").replace(TOPIC, "");
+    const { artist, song } = this.args;
+
+    return artist?.name ?? (song ? artistNameOf(song.author) : "");
   }
 
   /**
@@ -44,12 +47,8 @@ export class ArtistLink extends Component<Signature> {
     if (artist) {
       this.browse.openArtist(artist);
     } else if (song?.channelId) {
-      const name = song.author.replace(TOPIC, "").replace(/VEVO$/i, "");
-
       this.browse.openArtist(
-        TOPIC.test(song.author)
-          ? { name, topicId: song.channelId }
-          : { name, channelId: song.channelId },
+        artistOfChannel(artistNameOf(song.author), song.author, song.channelId),
       );
     } else if (song) {
       this.browse.goToArtist(song.id);

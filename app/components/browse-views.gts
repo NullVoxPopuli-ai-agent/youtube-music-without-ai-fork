@@ -6,8 +6,8 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { ArtistLink } from "#components/artist-link.gts";
 import { FoundRow } from "#components/found-row.gts";
-import { SongActions } from "#components/song-actions.gts";
-import { SongRow } from "#components/song-row.gts";
+import { PlayableSong } from "#components/playable-song.gts";
+import { messageOf } from "#utils/errors.ts";
 import { uploadsOf } from "#utils/google.ts";
 
 import type { TOC } from "@ember/component/template-only";
@@ -21,31 +21,20 @@ function songIn(known: Map<string, Song>, id: string) {
   return known.get(id);
 }
 
-function messageOf(error: { original?: unknown } | null | undefined) {
-  return error
-    ? ((error.original as Error | undefined)?.message ?? "YouTube did not answer.")
-    : undefined;
+function errorOf(error: { original?: unknown } | null | undefined) {
+  return messageOf(error, "YouTube did not answer.");
 }
 
 /**
  * Song rows with Play and the ⋮ menu. Play plays the song now, and then the queue goes on.
  */
 const SongList: TOC<{
-  Args: { ids: readonly string[]; known: Map<string, Song>; radio: RadioService };
+  Args: { ids: readonly string[]; known: Map<string, Song> };
 }> = <template>
   <ul class="list">
     {{#each @ids key="@identity" as |id|}}
       <li>
-        <SongRow @id={{id}} @song={{songIn @known id}} as |skipped|>
-          <span class="controls">
-            {{#if skipped}}
-              <span class="play"></span>
-            {{else}}
-              <Button class="play" @variant="bare" @onClick={{fn @radio.playNow id}}>Play</Button>
-            {{/if}}
-            <SongActions @id={{id}} />
-          </span>
-        </SongRow>
+        <PlayableSong @id={{id}} @song={{songIn @known id}} />
       </li>
     {{/each}}
   </ul>
@@ -55,16 +44,6 @@ const SongList: TOC<{
       margin: 0 calc(-1 * var(--padding-3));
       padding: 0;
       list-style: none;
-    }
-
-    .controls {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--gap-1);
-    }
-
-    .controls .play {
-      min-inline-size: 3.5rem;
     }
   </style>
 </template>;
@@ -140,7 +119,7 @@ export class ArtistView extends Component<{ Args: { page: ArtistPage } }> {
           {{#if this.albums.isLoading}}
             <p class="note">Loading…</p>
           {{else if this.albums.error}}
-            <p class="error" role="alert">{{messageOf this.albums.error}}</p>
+            <p class="error" role="alert">{{errorOf this.albums.error}}</p>
           {{else}}
             <ul class="rows">
               {{#each this.albums.resolved key="id" as |album|}}
@@ -163,11 +142,11 @@ export class ArtistView extends Component<{ Args: { page: ArtistPage } }> {
           {{#if this.songs.isLoading}}
             <p class="note">Loading…</p>
           {{else if this.songs.error}}
-            <p class="error" role="alert" data-test-artist-songs-error>{{messageOf
+            <p class="error" role="alert" data-test-artist-songs-error>{{errorOf
                 this.songs.error
               }}</p>
           {{else if this.songs.resolved}}
-            <SongList @ids={{this.songs.resolved}} @known={{@page.known}} @radio={{this.radio}} />
+            <SongList @ids={{this.songs.resolved}} @known={{@page.known}} />
           {{/if}}
         </section>
 
@@ -180,11 +159,7 @@ export class ArtistView extends Component<{ Args: { page: ArtistPage } }> {
             {{#if this.videos.isLoading}}
               <p class="note">Loading…</p>
             {{else if this.videos.resolved}}
-              <SongList
-                @ids={{this.videos.resolved}}
-                @known={{@page.known}}
-                @radio={{this.radio}}
-              />
+              <SongList @ids={{this.videos.resolved}} @known={{@page.known}} />
             {{/if}}
           </section>
         {{/if}}
@@ -239,7 +214,7 @@ export class ArtistView extends Component<{ Args: { page: ArtistPage } }> {
       .note {
         margin: 0;
         font-size: 0.875rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       .error {
@@ -289,9 +264,9 @@ export class AlbumView extends Component<{ Args: { page: AlbumPage } }> {
       {{#if this.songs.isLoading}}
         <p class="note">Loading…</p>
       {{else if this.songs.error}}
-        <p class="error" role="alert">{{messageOf this.songs.error}}</p>
+        <p class="error" role="alert">{{errorOf this.songs.error}}</p>
       {{else if this.songs.resolved}}
-        <SongList @ids={{this.songs.resolved}} @known={{@page.known}} @radio={{this.radio}} />
+        <SongList @ids={{this.songs.resolved}} @known={{@page.known}} />
       {{/if}}
     </div>
 
@@ -325,7 +300,7 @@ export class AlbumView extends Component<{ Args: { page: AlbumPage } }> {
       .note {
         margin: 0;
         font-size: 0.875rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       .error {

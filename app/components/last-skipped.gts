@@ -52,7 +52,7 @@ export class LastSkipped extends Component {
         text-overflow: ellipsis;
         white-space: nowrap;
         font-size: 0.8125rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       .last:hover {

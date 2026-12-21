@@ -134,7 +134,7 @@ export class Stats extends Component {
 
       .numbers dt {
         font-size: 0.875rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       .numbers dd {
@@ -173,7 +173,7 @@ export class Stats extends Component {
       .muted {
         margin: 0;
         font-size: 0.875rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
     </style>
   </template>

@@ -5,6 +5,7 @@ import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { LIBRARY_TILES } from "#services/tiles.ts";
+import { messageOf } from "#utils/errors.ts";
 
 import type AccountService from "#services/account.ts";
 import type LibraryService from "#services/library.ts";
@@ -50,9 +51,8 @@ export class AccountButton extends Component {
 
   get error() {
     const promise = this.account.signingIn;
-    const error = promise ? getPromiseState(promise).error : undefined;
 
-    return error ? (error.original as Error | undefined)?.message : undefined;
+    return messageOf(promise ? getPromiseState(promise).error : undefined);
   }
 
   <template>
@@ -90,7 +90,7 @@ export class AccountButton extends Component {
       }
 
       .error {
-        color: var(--color-danger);
+        color: var(--color-danger-text);
         font-size: 0.875rem;
       }
     </style>

@@ -2,8 +2,10 @@ import { tracked } from "@glimmer/tracking";
 import { trackedSet } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 
+import { artistOfChannel } from "#services/browse.ts";
 import { type SearchKind, type SearchResults, songFromFound } from "#utils/google.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
+import { isTopicChannel } from "#utils/youtube.ts";
 
 import type AccountService from "#services/account.ts";
 import type BrowseService from "#services/browse.ts";
@@ -11,7 +13,6 @@ import type RadioService from "#services/radio.ts";
 import type TilesService from "#services/tiles.ts";
 
 const KINDS_KEY = "radio-filter/search-kinds";
-const TOPIC = /\s-\sTopic$/i;
 
 /**
  * Fewer song versions than this, and the songs of the albums fill in.
@@ -71,16 +72,14 @@ export default class SearchService extends Service {
    * that channel (once for each artist), and one search in it (100 units each).
    */
   async #withArtistSongs(results: SearchResults): Promise<SearchResults> {
-    const songVersions = results.songs.filter((song) => TOPIC.test(song.channel));
+    const songVersions = results.songs.filter((song) => isTopicChannel(song.channel));
     const artist = results.artists[0];
 
     if (songVersions.length >= FEW_SONGS || !artist) return results;
 
     try {
       const topicId = await this.browse.topicOf(
-        TOPIC.test(artist.channel)
-          ? { name: artist.title, topicId: artist.channelId }
-          : { name: artist.title, channelId: artist.channelId },
+        artistOfChannel(artist.title, artist.channel, artist.channelId),
       );
       const songs = await this.account.channelSongs(topicId);
       const known = new Set(results.songs.map((song) => song.id));

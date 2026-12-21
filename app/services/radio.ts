@@ -8,7 +8,7 @@ import { ListReader } from "#utils/list-reader.ts";
 import { PARAMS } from "#utils/params.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
 import { VideoBatch } from "#utils/video-batch.ts";
-import { mixOf, type Song, songOf, WIDE } from "#utils/youtube.ts";
+import { isSongVersion, mixOf, type Song, songOf, WIDE } from "#utils/youtube.ts";
 
 import type AccountService from "#services/account.ts";
 import type BlocklistService from "#services/blocklist.ts";
@@ -27,13 +27,6 @@ const PROGRESS_KEY = "radio-filter/progress";
 interface Progress {
   id: string;
   time: number;
-}
-
-/**
- * "Name - Topic" channels hold YouTube's audio-only song versions.
- */
-function isSongVersion(song: Song): boolean {
-  return /\s-\sTopic$/i.test(song.author);
 }
 
 /**
@@ -181,28 +174,19 @@ export default class RadioService extends Service {
    * Whether the radio skips this video: by the Ammit list, or by a thumbs down.
    */
   isSkipped(id: string): boolean {
-    const artist = this.artistOf(id);
+    const song = this.songs.get(id);
 
-    return (artist ? this.blocklist.blocks(artist) : false) || this.ratings.known(id) === "dislike";
+    return (
+      (song ? this.blocklist.blockedArtistOf(song) !== undefined : false) ||
+      this.ratings.known(id) === "dislike"
+    );
   }
 
   /**
    * Looks up songs that a tile lists, after the songs of the queue. For a click or a loaded list.
    */
   describe(ids: readonly string[]) {
-    if (this.account.liveToken) {
-      for (const id of ids) void this.#lookupSong(id);
-
-      return;
-    }
-
-    const queued = new Set(this.#waiting);
-
-    for (const id of ids) {
-      if (!this.songs.has(id) && !this.#lookups.has(id) && !queued.has(id)) this.#waiting.push(id);
-    }
-
-    for (let i = this.#running; i < LOOKUPS_AT_ONCE; i++) void this.#nextLookup();
+    this.#queueLookups(ids, false);
   }
 
   /**
@@ -221,15 +205,6 @@ export default class RadioService extends Service {
     this.urlState.update({ [PARAMS.seed]: id, [PARAMS.list]: null });
     void waitForPromise(this.#startPreferringSong(id, ++this.#step));
   };
-
-  /**
-   * Whether this video is a music video that "Songs only" passes over.
-   */
-  isVideo(id: string): boolean {
-    const song = this.songs.get(id);
-
-    return song ? !isSongVersion(song) : false;
-  }
 
   /**
    * Plays a playlist or an album from the start.
@@ -416,7 +391,7 @@ export default class RadioService extends Service {
     let seed = id;
 
     if (this.songsOnly) {
-      const song = await this.#lookupSong(id);
+      const song = await this.lookupSong(id);
       const other = song
         ? await this.versions.songVersionOf(song).catch(() => undefined)
         : undefined;
@@ -439,7 +414,7 @@ export default class RadioService extends Service {
     this.queue = [seed];
     this.index = -1;
     this.#advance(0);
-    this.#append(generation, mixOf(seed), seed);
+    this.#append(generation, mixOf(seed), { without: seed });
   }
 
   /**
@@ -450,7 +425,7 @@ export default class RadioService extends Service {
 
     this.queue = [];
     this.index = -1;
-    this.#append(generation, list, undefined, true, at);
+    this.#append(generation, list, { play: true, at });
   }
 
   /**
@@ -468,13 +443,14 @@ export default class RadioService extends Service {
 
   /**
    * Reads a list, and adds its songs to the end of the queue.
+   *
+   * - `without`: a song that is in the queue already, such as the seed of a mix
+   * - `play`: plays the first new song, or `at` when the list has it
    */
   #append(
     generation: number,
     list: string,
-    without: string | undefined,
-    playFirst = false,
-    at?: string,
+    { without, play = false, at }: { without?: string; play?: boolean; at?: string },
   ) {
     const from = this.queue.length;
     const reading = this.readList(list).then((ids) => {
@@ -486,7 +462,7 @@ export default class RadioService extends Service {
       this.queue = this.queue.concat(added);
       this.#lookUp(this.queue.slice(Math.max(0, this.index)));
 
-      if (playFirst) {
+      if (play) {
         const start = at ? this.queue.indexOf(at, from) : -1;
 
         this.#advance(start >= 0 ? start : from);
@@ -518,17 +494,17 @@ export default class RadioService extends Service {
 
       if (!id || this.unplayable.has(id) || this.ratings.known(id) === "dislike") continue;
 
-      const song = await this.#lookupSong(id);
+      const song = await this.lookupSong(id);
 
       /**
        * A newer skip, start or click took over while the lookup ran.
        */
       if (step !== this.#step) return;
 
-      const artist = song ? this.blocklist.find(song) : undefined;
+      const blocked = song ? this.blocklist.blockedArtistOf(song) : undefined;
 
-      if (song && artist && this.blocklist.blocks(artist)) {
-        this.skips.add(song, artist);
+      if (song && blocked) {
+        this.skips.add(song, blocked);
         continue;
       }
 
@@ -557,7 +533,7 @@ export default class RadioService extends Service {
     const from = this.#lastPlayed ?? this.seed;
 
     if (this.autoplay && from) {
-      this.#append(this.#generation, mixOf(from), from, true);
+      this.#append(this.#generation, mixOf(from), { without: from, play: true });
     } else {
       this.player?.stopVideo();
     }
@@ -625,17 +601,34 @@ export default class RadioService extends Service {
   }
 
   /**
-   * Looks up songs in order, a few at a time, so that the next songs come first
-   * and the page does not take 50 answers at once.
+   * Looks up the songs of the queue from the one that plays, in place of the songs that waited.
    */
   #lookUp(ids: readonly string[]) {
+    this.#queueLookups(ids, true);
+  }
+
+  /**
+   * With a sign-in, the Data API answers 50 songs in one call, so all lookups start now.
+   * Without it, oEmbed answers one song a call: the lookups run in order, a few at a time,
+   * so that the next songs come first and the page does not take 50 answers at once.
+   */
+  #queueLookups(ids: readonly string[], replace: boolean) {
     if (this.account.liveToken) {
-      this.describe(ids);
+      for (const id of ids) void this.lookupSong(id);
 
       return;
     }
 
-    this.#waiting = ids.filter((id) => !this.songs.has(id) && !this.#lookups.has(id));
+    if (replace) this.#waiting = [];
+
+    const waiting = new Set(this.#waiting);
+
+    for (const id of ids) {
+      if (this.songs.has(id) || this.#lookups.has(id) || waiting.has(id)) continue;
+
+      waiting.add(id);
+      this.#waiting.push(id);
+    }
 
     for (let i = this.#running; i < LOOKUPS_AT_ONCE; i++) void this.#nextLookup();
   }
@@ -648,7 +641,7 @@ export default class RadioService extends Service {
     this.#running++;
 
     try {
-      await this.#lookupSong(id);
+      await this.lookupSong(id);
     } finally {
       this.#running--;
       void this.#nextLookup();
@@ -658,11 +651,7 @@ export default class RadioService extends Service {
   /**
    * The details of one song, from the store or from a lookup.
    */
-  lookupSong(id: string): Promise<Song | undefined> {
-    return this.#lookupSong(id);
-  }
-
-  async #lookupSong(id: string): Promise<Song | undefined> {
+  async lookupSong(id: string): Promise<Song | undefined> {
     const known = this.songs.get(id);
 
     if (known) return known;
@@ -710,7 +699,7 @@ export default class RadioService extends Service {
 
     if (!id) return;
 
-    const song = await this.#lookupSong(id);
+    const song = await this.lookupSong(id);
 
     await this.blocklist.list.catch(() => undefined);
 
@@ -719,10 +708,10 @@ export default class RadioService extends Service {
      */
     if (this.index !== index) return;
 
-    const artist = song ? this.blocklist.find(song) : undefined;
+    const blocked = song ? this.blocklist.blockedArtistOf(song) : undefined;
 
-    if (song && artist && this.blocklist.blocks(artist)) {
-      this.skips.add(song, artist);
+    if (song && blocked) {
+      this.skips.add(song, blocked);
       this.#advance(index + 1);
 
       return;

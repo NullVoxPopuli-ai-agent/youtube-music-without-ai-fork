@@ -85,7 +85,7 @@ export class Scrubber extends Component {
         justify-content: space-between;
         font-size: 0.75rem;
         font-variant-numeric: tabular-nums;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       /**

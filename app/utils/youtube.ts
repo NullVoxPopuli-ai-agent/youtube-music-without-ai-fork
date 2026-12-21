@@ -86,6 +86,33 @@ export interface Song {
   channelId?: string;
 }
 
+const TOPIC = /\s+-\s+Topic$/i;
+
+/**
+ * "Name - Topic" channels are YouTube's own channels for an artist, with the audio-only
+ * song versions. YouTube Music's artist page is this channel.
+ */
+export function isTopicChannel(channel: string): boolean {
+  return TOPIC.test(channel);
+}
+
+/**
+ * The song version of a song, as opposed to its music video.
+ */
+export function isSongVersion(song: Song): boolean {
+  return isTopicChannel(song.author);
+}
+
+/**
+ * The artist's name from a channel name, without the suffix of an automatic or label channel:
+ *
+ *   "Rick Astley - Topic" → Rick Astley
+ *   "ModernTalkingVEVO"   → ModernTalking
+ */
+export function artistNameOf(channel: string): string {
+  return channel.replace(TOPIC, "").replace(/VEVO$/i, "");
+}
+
 interface OEmbed {
   title: string;
   author_name: string;

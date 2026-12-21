@@ -146,7 +146,7 @@ export class HeaderMenu extends Component {
         padding: var(--padding-1) var(--padding-3) 0;
         font-size: 0.75rem;
         font-weight: 600;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       /**

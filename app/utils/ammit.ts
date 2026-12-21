@@ -1,3 +1,5 @@
+import { artistNameOf } from "#utils/youtube.ts";
+
 /**
  * - `confirmed`: on a list that people keep by hand
  * - `heuristic`: a program picked the artist from signs such as many releases and few fans
@@ -49,23 +51,13 @@ export function artistKey(name: string): string {
 }
 
 /**
- * The channel name without the suffix of an automatic or label channel:
- *
- *   "Rick Astley - Topic" → Rick Astley
- *   "ModernTalkingVEVO"   → ModernTalking
- */
-function channelName(author: string): string {
-  return author.replace(/\s+-\s+Topic$/i, "").replace(/VEVO$/i, "");
-}
-
-/**
  * The artist names that a YouTube video can show:
  *
  * - the channel, without the suffix of an automatic or label channel
  * - the part of the title before " - ", for uploads such as "Artist - Song"
  */
 export function artistNamesOf(video: { author: string; title: string }): string[] {
-  const names = [channelName(video.author)];
+  const names = [artistNameOf(video.author)];
   const titleArtist = video.title.split(" - ")[0];
 
   if (titleArtist && titleArtist !== video.title) names.push(titleArtist);
@@ -117,7 +109,7 @@ export class ArtistIndex {
  * Most artists on the list have a channel id and no name. They show the name of the video's channel.
  */
 function listed([channelId, name, heuristic]: ListEntry, video: Video): ListedArtist {
-  const shown = name || channelName(video.author);
+  const shown = name || artistNameOf(video.author);
 
   return {
     id: channelId || `name:${artistKey(shown)}`,
