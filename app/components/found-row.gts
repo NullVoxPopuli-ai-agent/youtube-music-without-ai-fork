@@ -5,7 +5,7 @@ import { Badge } from "nvp.ui/badge";
 import { Button } from "nvp.ui/button";
 
 import { ArtistLink } from "#components/artist-link.gts";
-import { aiLabel } from "#utils/zoundhub.ts";
+import { aiLabel } from "#utils/ammit.ts";
 
 import type BlocklistService from "#services/blocklist.ts";
 import type { Found } from "#utils/google.ts";
@@ -36,16 +36,13 @@ export class FoundRow extends Component<Signature> {
   @service declare blocklist: BlocklistService;
 
   /**
-   * An artist is on the list by the name of its channel, and an album by the channel of its artist.
-   */
-  /**
-   * An artist is on the list by the name of its channel, and an album by the channel of its artist.
+   * An artist is on the list by its channel, and an album by the channel of its artist.
    */
   get listed() {
     const { found } = this.args;
     const name = found.kind === "artist" ? found.title : found.channel;
 
-    return this.blocklist.find({ author: name, title: "" });
+    return this.blocklist.find({ author: name, title: "", channelId: found.channelId });
   }
 
   /**
@@ -94,10 +91,10 @@ export class FoundRow extends Component<Signature> {
       </span>
       {{#if this.blocked}}
         <Badge @variant="danger" class="badge" data-test-blocked>{{aiLabel
-            this.listed.rating
+            this.listed.confidence
           }}</Badge>
       {{else if this.listed}}
-        <Badge class="badge">{{aiLabel this.listed.rating}}</Badge>
+        <Badge class="badge">{{aiLabel this.listed.confidence}}</Badge>
       {{/if}}
       <Button class="play" @variant="bare" @onClick={{@onPlay}}>Play</Button>
     </div>

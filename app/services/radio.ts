@@ -17,7 +17,7 @@ import type RatingsService from "#services/ratings.ts";
 import type SkipsService from "#services/skips.ts";
 import type UrlStateService from "#services/url-state.ts";
 import type VersionsService from "#services/versions.ts";
-import type { ZoundhubArtist } from "#utils/zoundhub.ts";
+import type { ListedArtist } from "#utils/ammit.ts";
 
 const RESTART_AFTER_SECONDS = 3;
 const AUTOPLAY_KEY = "radio-filter/autoplay";
@@ -169,16 +169,16 @@ export default class RadioService extends Service {
   }
 
   /**
-   * The artist of a video on the Zoundhub list, at any rating, once the video is known.
+   * The artist of a video on the Ammit list, once the video is known.
    */
-  artistOf(id: string): ZoundhubArtist | undefined {
+  artistOf(id: string): ListedArtist | undefined {
     const song = this.songs.get(id);
 
     return song ? this.blocklist.find(song) : undefined;
   }
 
   /**
-   * Whether the radio skips this video: by the Zoundhub list, or by a thumbs down.
+   * Whether the radio skips this video: by the Ammit list, or by a thumbs down.
    */
   isSkipped(id: string): boolean {
     const artist = this.artistOf(id);

@@ -10,8 +10,8 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 import { ArtistLink } from "#components/artist-link.gts";
 import { Scrubber } from "#components/scrubber.gts";
 import { SongMenu } from "#components/song-menu.gts";
+import { aiLabel } from "#utils/ammit.ts";
 import { WIDE } from "#utils/youtube.ts";
-import { aiLabel } from "#utils/zoundhub.ts";
 import PauseIcon from "~icons/material-symbols/pause-rounded";
 import PlayIcon from "~icons/material-symbols/play-arrow-rounded";
 import NextIcon from "~icons/material-symbols/skip-next-rounded";
@@ -201,7 +201,7 @@ export class NowPlaying extends Component {
         {{/if}}
         <div class="tags">
           {{#if this.artist}}
-            <Badge data-test-listed>{{aiLabel this.artist.rating}}</Badge>
+            <Badge data-test-listed>{{aiLabel this.artist.confidence}}</Badge>
           {{/if}}
           {{#if this.flagged}}
             <Badge @variant="secondary" data-test-now-flagged>Suspected AI</Badge>

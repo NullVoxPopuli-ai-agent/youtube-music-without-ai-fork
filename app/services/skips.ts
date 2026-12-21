@@ -6,8 +6,8 @@ import { readStored, writeStored } from "#utils/storage.ts";
 
 import type BlocklistService from "#services/blocklist.ts";
 import type RatingsService from "#services/ratings.ts";
+import type { ListedArtist } from "#utils/ammit.ts";
 import type { Song } from "#utils/youtube.ts";
-import type { ZoundhubArtist } from "#utils/zoundhub.ts";
 
 /**
  * The key of the list from before the radio stopped sending dislikes by itself.
@@ -17,7 +17,7 @@ const STORAGE_KEY = "radio-filter/dislikes";
 
 interface StoredSkip {
   song: Song;
-  artist: ZoundhubArtist;
+  artist: ListedArtist;
   at: string;
   /**
    * Old entries have `state`, and `"undone"` is the one that still counts.
@@ -33,7 +33,7 @@ export class Skip {
   @tracked undone: boolean;
 
   song: Song;
-  artist: ZoundhubArtist;
+  artist: ListedArtist;
   at: string;
 
   constructor(stored: StoredSkip) {
@@ -49,7 +49,7 @@ export class Skip {
 }
 
 /**
- * The songs that the radio skipped because of the Zoundhub list, newest first.
+ * The songs that the radio skipped because of the Ammit list, newest first.
  * Skipping costs no API quota. A dislike on YouTube is a choice of the user, with the thumbs down.
  */
 export default class SkipsService extends Service {
@@ -64,7 +64,7 @@ export default class SkipsService extends Service {
     return this.entries.some((entry) => entry.song.id === id);
   }
 
-  add(song: Song, artist: ZoundhubArtist) {
+  add(song: Song, artist: ListedArtist) {
     if (this.has(song.id)) return;
 
     this.entries.unshift(new Skip({ song, artist, at: new Date().toISOString() }));

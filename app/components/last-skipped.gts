@@ -1,7 +1,7 @@
 import Component from "@glimmer/component";
 import { service } from "@ember/service";
 
-import { aiLabel } from "#utils/zoundhub.ts";
+import { aiLabel } from "#utils/ammit.ts";
 
 import type SkipsService from "#services/skips.ts";
 import type TilesService from "#services/tiles.ts";
@@ -17,7 +17,7 @@ export class LastSkipped extends Component {
     const { last } = this;
 
     return last
-      ? `Last skipped: ${last.song.title} (${last.artist.name}, ${aiLabel(last.artist.rating)})`
+      ? `Last skipped: ${last.song.title} (${[last.artist.name, aiLabel(last.artist.confidence)].filter(Boolean).join(", ")})`
       : "";
   }
 

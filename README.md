@@ -12,7 +12,7 @@ Open it: https://music.nullvoxpopuli.com
 
 1. You give it a song that you like.
 2. It plays songs like that song, one after another.
-3. It skips songs by artists on the [Zoundhub](https://zoundhub.com) list. Zoundhub lists artists that make music with AI.
+3. It skips songs by artists on the [Ammit](https://github.com/CappyT/ammit) list. Ammit lists artists that make music with AI.
 4. You can mark songs that sound like AI, and give songs a thumbs down. The radio skips songs with a thumbs down.
 
 ## How to use it
@@ -40,7 +40,7 @@ The buttons at the top show and hide boxes:
 - The clock: History, the songs that played in this browser.
 - The list with an x: the songs that the radio skipped.
 - The bar chart: how many songs the radio skipped, and the artists that it skipped most.
-- The sliders: Settings, how sure Zoundhub must be before the radio skips an artist.
+- The sliders: Settings, which artists of the list the radio skips: "AI" only, or also "Likely AI".
 
 Two checkboxes at the top:
 
@@ -90,7 +90,7 @@ The radio skips AI songs before they load. When many AI songs come one after ano
 
 ## If the radio skips a song that you like
 
-Zoundhub can be wrong.
+The list can be wrong.
 
 1. Find the song under "Skipped songs".
 2. Click "Undo".
@@ -102,7 +102,7 @@ The radio then plays that artist again. If you gave the song a thumbs down, Undo
 - The radio skips songs by itself, but it does not give a thumbs down by itself. Only you do that.
 - The skipped songs, the flags and the stats stay in this browser only. Another computer or phone does not see them.
 - "Clear list" deletes the skipped songs and the stats.
-- The app has its own copy of the Zoundhub list. When the app opens, it looks for a newer list on Zoundhub and uses it if there is one.
+- The app has its own copy of the Ammit list. Each day, it gets a newer list if Ammit has one.
 - Search, the library, thumbs up and thumbs down work only after somebody sets up Google sign-in. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## For developers

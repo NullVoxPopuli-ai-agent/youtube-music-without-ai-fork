@@ -1,0 +1,39 @@
+name: Update the artist list
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * *"
+
+concurrency:
+  group: update-list
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update the artist list
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: wyvox/action@v2.0.0
+        with:
+          node-version: 24
+      - run: pnpm update:list
+      # Same list, same file: the commit and the deploy happen only when Ammit changed its list.
+      - name: Commit and deploy a changed list
+        run: |
+          if git diff --quiet -- app/data/ammit-artists.json; then
+            echo "The Ammit list did not change."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/data/ammit-artists.json
+          git commit -m "Update the Ammit artist list"
+          git push origin HEAD:main
+          # A push with GITHUB_TOKEN starts no workflow, but workflow_dispatch does.
+          gh workflow run ci.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

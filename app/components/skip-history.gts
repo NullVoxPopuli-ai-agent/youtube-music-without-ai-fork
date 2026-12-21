@@ -6,7 +6,7 @@ import { Button } from "nvp.ui/button";
 
 import { ArtistLink } from "#components/artist-link.gts";
 import { SongActions } from "#components/song-actions.gts";
-import { aiLabel } from "#utils/zoundhub.ts";
+import { aiLabel } from "#utils/ammit.ts";
 
 import type SkipsService from "#services/skips.ts";
 
@@ -33,14 +33,10 @@ export class SkipHistory extends Component {
                 </a>
                 <span class="author">
                   <ArtistLink @song={{entry.song}} />
-                  · on Zoundhub as
-                  <a
-                    href="https://zoundhub.com/artist/{{entry.artist.slug}}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {{entry.artist.name}}</a>,
-                  {{aiLabel entry.artist.rating}}
+                  {{#if entry.artist.confidence}}
+                    · on the list as
+                    {{aiLabel entry.artist.confidence}}
+                  {{/if}}
                 </span>
               </span>
               {{#if entry.undone}}
