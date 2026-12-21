@@ -5,6 +5,7 @@ import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { FoundRow } from "#components/found-row.gts";
+import { LoadingRows } from "#components/loading-rows.gts";
 import { PlayableSong } from "#components/playable-song.gts";
 import { SiteLink, SiteText } from "#components/site-link.gts";
 import { artistOfChannel } from "#services/browse.ts";
@@ -76,13 +77,30 @@ export class SearchResults extends Component {
     this.search.run(typeof text === "string" ? text : "");
   };
 
-  get firstArtist() {
-    return this.state?.resolved?.artists[0]?.title ?? "this artist";
+  /**
+   * The artist to find more songs of, when the search found few song versions.
+   */
+  get artistForMore() {
+    const results = this.state?.resolved;
+
+    return results ? this.search.artistForMore(results) : undefined;
   }
 
-  get albumSongs(): readonly string[] {
-    return this.state?.resolved?.albumSongs ?? [];
+  get more() {
+    const { more } = this.search;
+
+    return more ? getPromiseState(more) : undefined;
   }
+
+  get moreError() {
+    return messageOf(this.more?.error, "YouTube did not answer.");
+  }
+
+  findMore = () => {
+    const results = this.state?.resolved;
+
+    if (results && this.artistForMore) this.search.findMore(this.artistForMore, results);
+  };
 
   open = (found: Found) => {
     if (found.kind === "artist") {
@@ -147,7 +165,7 @@ export class SearchResults extends Component {
       </form>
 
       {{#if this.state.isLoading}}
-        <p class="note">Searching…</p>
+        <LoadingRows @label="Searching…" />
       {{else if this.error}}
         <p class="error" role="alert"><SiteText @text={{this.error}} /></p>
       {{else if this.state.resolved}}
@@ -171,21 +189,33 @@ export class SearchResults extends Component {
                     </li>
                   {{/each}}
                 </ul>
-              {{else if (and (eq kind "track") this.albumSongs.length)}}
-                {{! The songs of the albums fill in below. }}
               {{else}}
                 <p class="note">No {{labelOf kind}} found.</p>
               {{/if}}
             {{/let}}
-            {{#if (and (eq kind "track") this.albumSongs.length)}}
-              <h4 class="from">More songs by {{this.firstArtist}}</h4>
-              <ul class="list" data-test-album-songs>
-                {{#each this.albumSongs key="@identity" as |id|}}
-                  <li>
-                    <PlayableSong @id={{id}} />
-                  </li>
-                {{/each}}
-              </ul>
+            {{#if (and (eq kind "track") this.artistForMore)}}
+              {{#if this.more.isLoading}}
+                <LoadingRows @label="Finding more songs…" />
+              {{else if this.more.resolved}}
+                <h4 class="from">More songs by {{this.artistForMore.title}}</h4>
+                <ul class="list" data-test-more-songs>
+                  {{#each this.more.resolved key="@identity" as |id|}}
+                    <li>
+                      <PlayableSong @id={{id}} />
+                    </li>
+                  {{else}}
+                    <li class="note none">No more songs found.</li>
+                  {{/each}}
+                </ul>
+              {{else}}
+                {{#if this.moreError}}
+                  <p class="error" role="alert"><SiteText @text={{this.moreError}} /></p>
+                {{/if}}
+                <Button @onClick={{this.findMore}} data-test-find-more>
+                  Find more songs by
+                  {{this.artistForMore.title}}
+                </Button>
+              {{/if}}
             {{/if}}
           </section>
         {{/each}}
@@ -277,6 +307,10 @@ export class SearchResults extends Component {
         margin: 0;
         font-size: 0.875rem;
         color: var(--color-muted-text);
+      }
+
+      .none {
+        padding-inline: var(--padding-3);
       }
 
       .error {

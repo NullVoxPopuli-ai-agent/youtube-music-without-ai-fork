@@ -8,6 +8,7 @@ import { SiteText } from "#components/site-link.gts";
 import { loadYouTubeApi } from "#utils/youtube.ts";
 
 import type RadioService from "#services/radio.ts";
+import type SongsService from "#services/songs.ts";
 
 interface Signature {
   Element: HTMLDivElement;
@@ -130,7 +131,7 @@ class YouTubeMix extends Component<Signature> {
  * before any song plays.
  */
 class ListReaderHost extends Component {
-  @service declare radio: RadioService;
+  @service declare songs: SongsService;
 
   api = loadYouTubeApi();
 
@@ -145,7 +146,7 @@ class ListReaderHost extends Component {
     container.append(target);
 
     void this.api.then((YT) => {
-      if (!destroyed) remove = this.radio.mixReader.mount(target, YT);
+      if (!destroyed) remove = this.songs.mixReader.mount(target, YT);
     });
 
     return () => {
@@ -183,7 +184,8 @@ export class Player extends Component {
 
   <template>
     <ListReaderHost />
-    {{#if (or this.radio.list this.radio.seed)}}
+    {{! The browser's Back button can go to a URL without a song. The song that plays goes on. }}
+    {{#if (or this.radio.list this.radio.seed this.radio.current)}}
       <YouTubeMix />
     {{/if}}
   </template>

@@ -64,9 +64,18 @@ export class NowPlaying extends Component {
   }
 
   get switching() {
-    const { switching } = this.versions;
+    const { switching } = this.radio;
 
     return switching ? getPromiseState(switching) : undefined;
+  }
+
+  /**
+   * The version that a click searches for. Its button shimmers until the search ends.
+   */
+  get finding() {
+    if (!this.switching?.isLoading) return undefined;
+
+    return this.version === "song" ? "video" : "song";
   }
 
   get switchError() {
@@ -98,7 +107,7 @@ export class NowPlaying extends Component {
     /**
      * With no song, the box is a square that says so.
      */
-    const aspect = id ? (this.radio.aspects.get(id) ?? WIDE) : 1;
+    const aspect = id ? (this.radio.songs.aspectOf(id) ?? WIDE) : 1;
 
     return trustHTML(`--screen-aspect: ${aspect}`);
   }
@@ -163,20 +172,22 @@ export class NowPlaying extends Component {
             <Button
               @variant="bare"
               @disabled={{this.noVersions}}
-              @onClick={{fn this.versions.switchTo "song"}}
+              @onClick={{fn this.radio.switchTo "song"}}
               aria-pressed={{if (eq this.version "song") "true" "false"}}
+              class={{if (eq this.finding "song") "shimmer"}}
               data-test-version="song"
             >Song</Button>
             <Button
               @variant="bare"
               @disabled={{this.noVersions}}
-              @onClick={{fn this.versions.switchTo "video"}}
+              @onClick={{fn this.radio.switchTo "video"}}
               aria-pressed={{if (eq this.version "video") "true" "false"}}
+              class={{if (eq this.finding "video") "shimmer"}}
               data-test-version="video"
             >Video</Button>
           </div>
           {{#if this.switching.isLoading}}
-            <p class="muted small">Finding the other version…</p>
+            <p class="muted small finding shimmer" role="status">Finding the other version…</p>
           {{else if this.switchError}}
             <p class="error small" role="alert"><SiteText @text={{this.switchError}} /></p>
           {{/if}}
@@ -417,6 +428,11 @@ export class NowPlaying extends Component {
       .versions :global(.nvp__button[aria-pressed="true"]) {
         background: color-mix(in oklab, var(--color-text) 18%, transparent);
         font-weight: 600;
+      }
+
+      .finding {
+        padding-inline: var(--padding-2);
+        border-radius: var(--radius);
       }
 
       .small {

@@ -4,7 +4,7 @@ import Service, { service } from "@ember/service";
 import { type Found, type Playlist, songFromFound } from "#utils/google.ts";
 
 import type AccountService from "#services/account.ts";
-import type RadioService from "#services/radio.ts";
+import type SongsService from "#services/songs.ts";
 
 export type LibrarySection = "playlists" | "liked" | "artists";
 
@@ -14,7 +14,7 @@ export type LibrarySection = "playlists" | "liked" | "artists";
  */
 export default class LibraryService extends Service {
   @service declare account: AccountService;
-  @service declare radio: RadioService;
+  @service declare songs: SongsService;
 
   @tracked playlists: Promise<Playlist[]> | undefined;
   @tracked liked: Promise<Found[]> | undefined;
@@ -33,7 +33,7 @@ export default class LibraryService extends Service {
         break;
       case "liked":
         this.liked = this.account.likedSongs().then((songs) => {
-          this.radio.know(songs.map(songFromFound));
+          this.songs.know(songs.map(songFromFound));
 
           return songs;
         });
@@ -44,6 +44,16 @@ export default class LibraryService extends Service {
 
         break;
     }
+  };
+
+  /**
+   * The lists belong to one account, so they go away at the sign-out.
+   */
+  signOut = () => {
+    this.account.signOut();
+    this.playlists = undefined;
+    this.liked = undefined;
+    this.artists = undefined;
   };
 
   /**

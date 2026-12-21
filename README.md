@@ -45,7 +45,7 @@ The buttons at the top show and hide boxes:
 Two checkboxes at the top:
 
 - "Autoplay": when it is on and the songs run out, the radio keeps playing similar songs. When it is off, the music stops there.
-- "Songs only" (on at first): the radio plays song versions, and passes over music videos. When you start from a music video, the radio starts from its song version. A "Video" label marks music videos in the lists.
+- "Songs only" (on at first): the radio plays song versions, and passes over music videos. When you start from a music video, that video plays. Click "Song" to find its song version. A "Video" label marks music videos in the lists.
 
 ## Your Discover Mix
 
@@ -57,7 +57,7 @@ YouTube Music makes a personal "Discover Mix" for you. The app cannot find it by
 
 After that, the mix is on Home under "Your mixes".
 
-Search finds music only: songs, artists and albums. Check or uncheck Songs, Artists and Albums in the Search box to choose what to look for. Songs are song versions only. Check "Videos" to also see music videos, in their own group.
+Search finds music only: songs, artists and albums. Check or uncheck Songs, Artists and Albums in the Search box to choose what to look for. Songs are song versions only. Check "Videos" to also see music videos, in their own group. When a search finds few songs, click "Find more songs" to get more songs of the first artist.
 
 Click an artist or an album in the search results to open it in its own box. Each artist and each album gets a new box, so you can have many open at once. After a reload, the boxes stay in their places, with the same songs.
 

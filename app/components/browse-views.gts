@@ -6,6 +6,7 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { ArtistLink } from "#components/artist-link.gts";
 import { FoundRow } from "#components/found-row.gts";
+import { LoadingRows } from "#components/loading-rows.gts";
 import { PlayableSong } from "#components/playable-song.gts";
 import { SiteLink, SiteText } from "#components/site-link.gts";
 import { messageOf } from "#utils/errors.ts";
@@ -118,7 +119,7 @@ export class ArtistView extends Component<{ Args: { page: ArtistPage } }> {
         <section>
           <h4>Albums and singles</h4>
           {{#if this.albums.isLoading}}
-            <p class="note">Loading…</p>
+            <LoadingRows @label="Loading…" />
           {{else if this.albums.error}}
             <p class="error" role="alert"><SiteText @text={{errorOf this.albums.error}} /></p>
           {{else}}
@@ -141,7 +142,7 @@ export class ArtistView extends Component<{ Args: { page: ArtistPage } }> {
         <section>
           <h4>Songs</h4>
           {{#if this.songs.isLoading}}
-            <p class="note">Loading…</p>
+            <LoadingRows @label="Loading…" />
           {{else if this.songs.error}}
             <p class="error" role="alert" data-test-artist-songs-error><SiteText
                 @text={{errorOf this.songs.error}}
@@ -158,7 +159,7 @@ export class ArtistView extends Component<{ Args: { page: ArtistPage } }> {
               <Button @variant="bare" @onClick={{this.playVideos}}>Play all</Button>
             </div>
             {{#if this.videos.isLoading}}
-              <p class="note">Loading…</p>
+              <LoadingRows @label="Loading…" />
             {{else if this.videos.resolved}}
               <SongList @ids={{this.videos.resolved}} @known={{@page.known}} />
             {{/if}}
@@ -263,7 +264,7 @@ export class AlbumView extends Component<{ Args: { page: AlbumPage } }> {
       {{/unless}}
 
       {{#if this.songs.isLoading}}
-        <p class="note">Loading…</p>
+        <LoadingRows @label="Loading…" />
       {{else if this.songs.error}}
         <p class="error" role="alert"><SiteText @text={{errorOf this.songs.error}} /></p>
       {{else if this.songs.resolved}}

@@ -134,7 +134,7 @@ export class HeaderMenu extends Component {
         </div>
         {{#if this.account.signedIn}}
           <items.Separator />
-          <items.Item @onSelect={{this.account.signOut}} data-test-menu-sign-out>
+          <items.Item @onSelect={{this.library.signOut}} data-test-menu-sign-out>
             <span class="check"></span>
             Sign out
           </items.Item>

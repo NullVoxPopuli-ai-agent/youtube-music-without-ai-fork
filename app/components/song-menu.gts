@@ -61,7 +61,7 @@ export class SongMenu extends Component<Signature> {
 
   get error() {
     const { finding } = this.browse;
-    const found = finding ? getPromiseState(finding).error : undefined;
+    const found = finding?.id === this.args.id ? getPromiseState(finding.promise).error : undefined;
 
     if (found) return messageOf(found);
 
@@ -126,7 +126,7 @@ export class SongMenu extends Component<Signature> {
         </items.Item>
         {{#if this.otherVersion}}
           <items.Item
-            @onSelect={{fn this.versions.switchTo this.otherVersion}}
+            @onSelect={{fn this.radio.switchTo this.otherVersion}}
             data-test-menu-version={{this.otherVersion}}
           >
             {{if (eq this.otherVersion "video") "Switch to video" "Switch to song"}}

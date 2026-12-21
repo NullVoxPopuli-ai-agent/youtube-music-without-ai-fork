@@ -9,7 +9,7 @@ import { mergeCredits } from "#utils/credits.ts";
 import { messageOf } from "#utils/errors.ts";
 
 import type { CreditsPage } from "#services/browse.ts";
-import type RadioService from "#services/radio.ts";
+import type SongsService from "#services/songs.ts";
 
 function errorOf(error: { original?: unknown } | null | undefined, fallback: string) {
   return messageOf(error, fallback);
@@ -23,7 +23,7 @@ function join(items: readonly string[]) {
  * The Song credits tile: who played, wrote, and produced the song, from YouTube and MusicBrainz.
  */
 export class SongCredits extends Component<{ Args: { page: CreditsPage } }> {
-  @service declare radio: RadioService;
+  @service declare songs: SongsService;
 
   get youtube() {
     const { youtube } = this.args.page;
@@ -38,7 +38,7 @@ export class SongCredits extends Component<{ Args: { page: CreditsPage } }> {
   }
 
   get song() {
-    return this.radio.songs.get(this.args.page.ref.id);
+    return this.songs.get(this.args.page.ref.id);
   }
 
   get title() {
