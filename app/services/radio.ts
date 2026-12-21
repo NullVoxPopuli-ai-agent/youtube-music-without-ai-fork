@@ -3,11 +3,14 @@ import { trackedMap, trackedSet } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 import { waitForPromise } from "@ember/test-waiters";
 
+import { isMix, SignInRequired, type Video } from "#utils/google.ts";
 import { ListReader } from "#utils/list-reader.ts";
 import { PARAMS } from "#utils/params.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
-import { aspectOf, mixOf, type Song, songOf, WIDE } from "#utils/youtube.ts";
+import { VideoBatch } from "#utils/video-batch.ts";
+import { mixOf, type Song, songOf, WIDE } from "#utils/youtube.ts";
 
+import type AccountService from "#services/account.ts";
 import type BlocklistService from "#services/blocklist.ts";
 import type HistoryService from "#services/history.ts";
 import type RatingsService from "#services/ratings.ts";
@@ -48,7 +51,9 @@ const LOOKUPS_AT_ONCE = 4;
  * The radio: YouTube's embedded player, minus the songs that the block list has.
  *
  * The radio keeps its own queue and gives the player one song at a time.
- * A hidden second player reads the songs of mixes, albums and playlists (`ListReader`).
+ * Albums, playlists and song details come from the YouTube Data API, with the app's key or the
+ * sign-in. The Data API cannot read mixes, so a hidden second player reads those (`ListReader`).
+ * Without a key or a sign-in, the hidden player reads every list, and oEmbed gives the details.
  *
  * - Before a song plays, the radio looks up its artist. A blocked song goes to the skip history,
  *   and the radio moves on. A song that the user disliked is skipped too.
@@ -58,6 +63,7 @@ const LOOKUPS_AT_ONCE = 4;
  * All the work here starts from a click or from an event of a player, never from a render.
  */
 export default class RadioService extends Service {
+  @service declare account: AccountService;
   @service declare blocklist: BlocklistService;
   @service declare history: HistoryService;
   @service declare skips: SkipsService;
@@ -65,7 +71,9 @@ export default class RadioService extends Service {
   @service declare versions: VersionsService;
   @service("url-state") declare urlState: UrlStateService;
 
-  reader = new ListReader();
+  mixReader = new ListReader();
+
+  #videos = new VideoBatch((ids) => this.account.videos(ids));
 
   @tracked player: YT.Player | undefined;
   @tracked queue: readonly string[] = [];
@@ -112,7 +120,7 @@ export default class RadioService extends Service {
    */
   unplayable = trackedSet<string>();
 
-  #lookups = new Map<string, Promise<Song | undefined>>();
+  #lookups = new Map<string, Promise<Video | undefined>>();
   #waiting: string[] = [];
   #running = 0;
 
@@ -182,6 +190,12 @@ export default class RadioService extends Service {
    * Looks up songs that a tile lists, after the songs of the queue. For a click or a loaded list.
    */
   describe(ids: readonly string[]) {
+    if (this.account.reader) {
+      for (const id of ids) void this.#lookupSong(id);
+
+      return;
+    }
+
     const queued = new Set(this.#waiting);
 
     for (const id of ids) {
@@ -440,7 +454,26 @@ export default class RadioService extends Service {
   }
 
   /**
-   * Reads a list with the hidden player, and adds its songs to the end of the queue.
+   * The songs of a list. An album or a playlist comes from the Data API, with its song details.
+   */
+  async readList(list: string): Promise<string[]> {
+    if (!isMix(list) && this.account.reader) {
+      try {
+        const songs = await this.account.playlistSongs(list);
+
+        this.know(songs);
+
+        return songs.map((song) => song.id);
+      } catch (error) {
+        if (!(error instanceof SignInRequired)) throw error;
+      }
+    }
+
+    return this.mixReader.read(list);
+  }
+
+  /**
+   * Reads a list, and adds its songs to the end of the queue.
    */
   #append(
     generation: number,
@@ -450,7 +483,7 @@ export default class RadioService extends Service {
     at?: string,
   ) {
     const from = this.queue.length;
-    const reading = this.reader.read(list).then((ids) => {
+    const reading = this.readList(list).then((ids) => {
       if (generation !== this.#generation) return;
 
       const queued = new Set(this.queue);
@@ -585,15 +618,16 @@ export default class RadioService extends Service {
   }
 
   /**
-   * The shape of the player for a video: from its thumbnail of the original shape, or else
-   * square for a song version, whose video is its square cover, and 16:9 for anything else.
+   * The shape of the player for a video: from the Data API, or else square for a song version,
+   * whose video is its square cover, and 16:9 for anything else.
    */
   async #loadAspect(id: string) {
     if (this.aspects.has(id)) return;
 
-    const [aspect, song] = await Promise.all([aspectOf(id), this.#lookupSong(id)]);
+    const video = await this.#videoOf(id);
+    const song = video?.song ?? this.songs.get(id);
 
-    this.aspects.set(id, aspect ?? (song && isSongVersion(song) ? 1 : WIDE));
+    this.aspects.set(id, video?.aspect ?? (song && isSongVersion(song) ? 1 : WIDE));
   }
 
   /**
@@ -601,6 +635,12 @@ export default class RadioService extends Service {
    * and the page does not take 50 answers at once.
    */
   #lookUp(ids: readonly string[]) {
+    if (this.account.reader) {
+      this.describe(ids);
+
+      return;
+    }
+
     this.#waiting = ids.filter((id) => !this.songs.has(id) && !this.#lookups.has(id));
 
     for (let i = this.#running; i < LOOKUPS_AT_ONCE; i++) void this.#nextLookup();
@@ -633,19 +673,34 @@ export default class RadioService extends Service {
 
     if (known) return known;
 
+    const song = (await this.#videoOf(id))?.song;
+
+    if (song) this.songs.set(id, song);
+
+    return song;
+  }
+
+  /**
+   * One video from the Data API, 50 to a call, or from oEmbed without a key or a sign-in.
+   * oEmbed does not give the shape.
+   */
+  async #videoOf(id: string): Promise<Video | undefined> {
     let lookup = this.#lookups.get(id);
 
     if (!lookup) {
-      lookup = songOf(id);
+      const fromOEmbed = () =>
+        songOf(id).then((song) => (song ? { song, aspect: undefined } : undefined));
+
+      lookup = this.account.reader ? this.#videos.get(id).catch(fromOEmbed) : fromOEmbed();
       this.#lookups.set(id, lookup);
     }
 
     try {
-      const song = await lookup;
+      const video = await lookup;
 
-      if (song) this.songs.set(id, song);
+      if (video?.aspect && !this.aspects.has(id)) this.aspects.set(id, video.aspect);
 
-      return song;
+      return video;
     } catch {
       this.#lookups.delete(id);
 

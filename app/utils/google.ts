@@ -573,3 +573,153 @@ export async function topMusic(token: string, regionCode: string): Promise<Found
 
   return (body.items ?? []).flatMap((item) => foundOf(item) ?? []);
 }
+
+/**
+ * A browser API key for the public reads, from the Google Cloud console.
+ * Restrict it to this site's addresses and to the YouTube Data API. It is not a secret.
+ * With it, lists and song details come from the Data API also without a sign-in.
+ */
+export const YOUTUBE_API_KEY: string | undefined =
+  (import.meta.env.VITE_YOUTUBE_API_KEY as string | undefined) || undefined;
+
+/**
+ * How a public read proves who asks: the API key of the app, or the token of a sign-in.
+ */
+export type Reader = { key: string } | { token: string };
+
+async function readJson<T>(reader: Reader, url: URL, what: string): Promise<T> {
+  if ("key" in reader) url.searchParams.set("key", reader.key);
+
+  const response = await fetch(
+    url,
+    "token" in reader ? { headers: { Authorization: `Bearer ${reader.token}` } } : undefined,
+  );
+
+  if (response.status === 401) throw new SignInRequired(`Sign in again to see ${what}.`);
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => undefined)) as
+      { error?: { message?: string } } | undefined;
+
+    throw new Error(body?.error?.message ?? `YouTube did not give ${what} (${response.status}).`);
+  }
+
+  return (await response.json()) as T;
+}
+
+/**
+ * A mix, such as `RDAMVM<id>` or a Discover Mix (`RDTMAK5uy_…`). The Data API cannot read these.
+ */
+export function isMix(list: string): boolean {
+  return list.startsWith("RD");
+}
+
+/**
+ * Enough songs for a long album or a radio, at 1 quota unit for each 50.
+ */
+const LIST_PAGES = 4;
+
+interface PlaylistItem {
+  snippet: {
+    title: string;
+    resourceId: { videoId?: string };
+    videoOwnerChannelTitle?: string;
+    videoOwnerChannelId?: string;
+    thumbnails?: { default?: { url: string }; medium?: { url: string } };
+  };
+}
+
+/**
+ * The songs of an album or a playlist, in order, up to 200. It costs 1 quota unit for each 50.
+ * A private or deleted video has no owner, and does not play, so it is not in the list.
+ */
+export async function playlistSongs(reader: Reader, list: string): Promise<Song[]> {
+  const songs: Song[] = [];
+  let pageToken: string | undefined;
+
+  for (let page = 0; page < LIST_PAGES; page++) {
+    const url = new URL("https://www.googleapis.com/youtube/v3/playlistItems");
+
+    url.searchParams.set("part", "snippet");
+    url.searchParams.set("playlistId", list);
+    url.searchParams.set("maxResults", "50");
+
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+
+    const body = await readJson<{ items?: PlaylistItem[]; nextPageToken?: string }>(
+      reader,
+      url,
+      "the songs of the list",
+    );
+
+    for (const { snippet } of body.items ?? []) {
+      const id = snippet.resourceId.videoId;
+
+      if (!id || !snippet.videoOwnerChannelTitle) continue;
+
+      songs.push({
+        id,
+        title: snippet.title,
+        author: snippet.videoOwnerChannelTitle,
+        thumbnail: snippet.thumbnails?.medium?.url ?? snippet.thumbnails?.default?.url,
+        channelId: snippet.videoOwnerChannelId,
+      });
+    }
+
+    pageToken = body.nextPageToken;
+
+    if (!pageToken) break;
+  }
+
+  return songs;
+}
+
+export interface Video {
+  song: Song;
+  /**
+   * Width divided by height, when YouTube knows it.
+   */
+  aspect: number | undefined;
+}
+
+/**
+ * The player of a video at this width has the height of the video's shape.
+ */
+const EMBED_WIDTH = 1000;
+
+/**
+ * Up to 50 videos in one call of 1 quota unit: title, channel, and shape.
+ * A private or deleted video is not in the answer.
+ */
+export async function videosById(reader: Reader, ids: readonly string[]): Promise<Video[]> {
+  const url = new URL("https://www.googleapis.com/youtube/v3/videos");
+
+  url.searchParams.set("part", "snippet,player");
+  url.searchParams.set("id", ids.join(","));
+  url.searchParams.set("maxWidth", String(EMBED_WIDTH));
+  url.searchParams.set("maxResults", "50");
+
+  const body = await readJson<{
+    items?: {
+      id: string;
+      snippet: ApiItem["snippet"];
+      player?: { embedWidth?: string | number; embedHeight?: string | number };
+    }[];
+  }>(reader, url, "the songs");
+
+  return (body.items ?? []).map((item) => {
+    const width = Number(item.player?.embedWidth);
+    const height = Number(item.player?.embedHeight);
+
+    return {
+      song: {
+        id: item.id,
+        title: item.snippet.title,
+        author: item.snippet.channelTitle,
+        thumbnail: item.snippet.thumbnails?.medium?.url ?? item.snippet.thumbnails?.default?.url,
+        channelId: item.snippet.channelId,
+      },
+      aspect: width > 0 && height > 0 ? width / height : undefined,
+    };
+  });
+}

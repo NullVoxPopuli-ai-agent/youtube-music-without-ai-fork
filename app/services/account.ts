@@ -14,8 +14,10 @@ import {
   listPlaylists,
   loadGoogleIdentity,
   type Playlist,
+  playlistSongs,
   rateVideo,
   type Rating,
+  type Reader,
   search,
   searchAlbums,
   type SearchKind,
@@ -24,10 +26,15 @@ import {
   SignInRequired,
   type TokenResponse,
   topMusic,
+  type Video,
   type VideoDetails,
   videoDetails,
+  videosById,
+  YOUTUBE_API_KEY,
   YOUTUBE_SCOPE,
 } from "#utils/google.ts";
+
+import type { Song } from "#utils/youtube.ts";
 
 /**
  * Google gives tokens for an hour. Its answer says how long, and this is for an answer without it.
@@ -59,6 +66,17 @@ export default class AccountService extends Service {
 
   get signedIn() {
     return this.token !== undefined;
+  }
+
+  /**
+   * Who reads public data from the Data API: the app's key, or else the sign-in.
+   * The key comes first, because it does not run out after an hour.
+   */
+  get reader(): Reader | undefined {
+    if (YOUTUBE_API_KEY) return { key: YOUTUBE_API_KEY };
+    if (this.token && Date.now() < this.#expiresAt) return { token: this.token };
+
+    return undefined;
   }
 
   /**
@@ -189,6 +207,28 @@ export default class AccountService extends Service {
 
   async ratingOf(id: string): Promise<Rating> {
     return this.#withToken((token) => getRating(token, id));
+  }
+
+  async playlistSongs(list: string): Promise<Song[]> {
+    return this.#withReader((reader) => playlistSongs(reader, list));
+  }
+
+  async videos(ids: string[]): Promise<Video[]> {
+    return this.#withReader((reader) => videosById(reader, ids));
+  }
+
+  async #withReader<T>(call: (reader: Reader) => Promise<T>): Promise<T> {
+    const reader = this.reader;
+
+    if (!reader) throw new SignInRequired("Sign in to read lists from YouTube.");
+
+    try {
+      return await call(reader);
+    } catch (error) {
+      if (error instanceof SignInRequired && "token" in reader) this.token = undefined;
+
+      throw error;
+    }
   }
 
   /**

@@ -3,7 +3,6 @@ import { trackedArray } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 
 import { albumOfDescription, type Found, songFromFound, uploadsOf } from "#utils/google.ts";
-import { readAll } from "#utils/list-reader.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
 
 import type AccountService from "#services/account.ts";
@@ -158,7 +157,7 @@ export class ArtistPage {
 }
 
 /**
- * An Album tile. The hidden player reads its songs for free, still from a click.
+ * An Album tile. Its songs load from a click, and stay after a reload.
  */
 export class AlbumPage {
   readonly kind = "album";
@@ -463,9 +462,8 @@ export default class BrowseService extends Service {
   }
 
   async #songsOfAlbums(albums: Found[]): Promise<string[]> {
-    const lists = await readAll(
-      this.radio.reader,
-      albums.map((album) => album.id),
+    const lists = await Promise.all(
+      albums.map((album) => this.radio.readList(album.id).catch(() => [])),
     );
     const ids = Array.from(new Set(lists.flat()));
 
@@ -475,7 +473,7 @@ export default class BrowseService extends Service {
   }
 
   async read(list: string): Promise<string[]> {
-    const ids = await this.radio.reader.read(list);
+    const ids = await this.radio.readList(list);
 
     this.radio.describe(ids);
 

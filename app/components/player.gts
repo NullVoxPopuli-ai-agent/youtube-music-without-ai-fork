@@ -116,7 +116,7 @@ class YouTubeMix extends Component<Signature> {
 }
 
 /**
- * The hidden player of `ListReader`, which reads the songs of mixes, albums and playlists.
+ * The hidden player of `ListReader`, which reads the songs of mixes.
  * It never plays. It is on the page from the start, because search and the tiles read lists
  * before any song plays.
  */
@@ -136,7 +136,7 @@ class ListReaderHost extends Component {
     container.append(target);
 
     void this.api.then((YT) => {
-      if (!destroyed) remove = this.radio.reader.mount(target, YT);
+      if (!destroyed) remove = this.radio.mixReader.mount(target, YT);
     });
 
     return () => {
