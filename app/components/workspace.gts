@@ -21,16 +21,16 @@ import { OPTIONAL_TILES, type OptionalTile, STARTS_NARROW } from "#services/tile
 
 import type { TOC } from "@ember/component/template-only";
 import type BrowseService from "#services/browse.ts";
+import type HistoryService from "#services/history.ts";
+import type SkipsService from "#services/skips.ts";
+import type TilesService from "#services/tiles.ts";
 import type {
   AlbumPage,
   ArtistPage,
   BrowsePage,
   CreditsPage,
   LyricsPage,
-} from "#services/browse.ts";
-import type HistoryService from "#services/history.ts";
-import type SkipsService from "#services/skips.ts";
-import type TilesService from "#services/tiles.ts";
+} from "#utils/browse-pages.ts";
 
 type Pane = "now-playing" | OptionalTile | BrowsePage;
 

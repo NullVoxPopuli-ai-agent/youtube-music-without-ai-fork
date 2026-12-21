@@ -2,7 +2,7 @@ import { tracked } from "@glimmer/tracking";
 import { trackedSet } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 
-import { artistOfChannel } from "#services/browse.ts";
+import { artistOfChannel } from "#utils/browse-pages.ts";
 import { type Found, type SearchKind, type SearchResults, songFromFound } from "#utils/google.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
 import { isTopicChannel } from "#utils/youtube.ts";

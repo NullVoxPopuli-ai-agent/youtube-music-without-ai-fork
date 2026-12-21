@@ -3,7 +3,7 @@ import { module, test } from "qunit";
 import { setupRenderingTest } from "ember-qunit";
 
 import { SongLyrics } from "#components/song-lyrics.gts";
-import { LyricsPage } from "#services/browse.ts";
+import { LyricsPage } from "#utils/browse-pages.ts";
 
 import type { TestContext } from "@ember/test-helpers";
 import type BrowseService from "#services/browse.ts";
