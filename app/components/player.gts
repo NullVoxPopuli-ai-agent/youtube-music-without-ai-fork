@@ -94,6 +94,14 @@ class YouTubeMix extends Component<Signature> {
         background: black;
       }
 
+      /**
+       * A maximized tile covers the Now playing tile, and the player stays out of the page.
+       * Now playing has no title bar, so it is never the maximized tile.
+       */
+      :global(body:has(.nvp__tile-tree[data-maximized])) .player {
+        visibility: hidden;
+      }
+
       .frame {
         inline-size: 100%;
         block-size: 100%;
