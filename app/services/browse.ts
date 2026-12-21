@@ -48,6 +48,12 @@ function sameTitle(a: string, b: string): boolean {
 
 const TOPICS_KEY = "radio-filter/topic-channels";
 const PAGES_KEY = "radio-filter/browse-pages";
+const MUSICBRAINZ_KEY = "radio-filter/musicbrainz";
+
+/**
+ * How many songs keep their MusicBrainz credits. One song takes about 2 KB.
+ */
+const MUSICBRAINZ_KEPT = 200;
 
 /**
  * What a tile showed, so a reload shows it again without a call to YouTube.
@@ -283,9 +289,13 @@ export class CreditsPage {
     /**
      * The song version names the song and its album exactly, so MusicBrainz waits for it.
      */
-    const musicBrainz = youtube
-      .catch(() => undefined)
-      .then((described) => browse.musicBrainzCreditsOf(this.ref.id, described));
+    const known = browse.knownMusicBrainzCredits(this.ref.id);
+    const musicBrainz =
+      known !== undefined
+        ? Promise.resolve(known ?? undefined)
+        : youtube
+            .catch(() => undefined)
+            .then((described) => browse.musicBrainzCreditsOf(this.ref.id, described));
 
     this.youtube = youtube;
     this.musicBrainz = musicBrainz;
@@ -341,6 +351,14 @@ export default class BrowseService extends Service {
    * The " - Topic" channels found by name, so each artist costs the channel search once.
    */
   #topics = new Map<string, string>(readStored<[string, string][]>(TOPICS_KEY) ?? []);
+
+  /**
+   * The MusicBrainz credits of each song, oldest first, so a song costs MusicBrainz calls once.
+   * `null`: MusicBrainz has no match for the song.
+   */
+  #musicBrainz = new Map<string, RecordingCredits | null>(
+    readStored<[string, RecordingCredits | null][]>(MUSICBRAINZ_KEY) ?? [],
+  );
 
   /**
    * The last "Go to" from a menu, for its error.
@@ -532,7 +550,16 @@ export default class BrowseService extends Service {
   }
 
   /**
+   * The saved MusicBrainz credits of a song. `null`: no match. `undefined`: not looked up yet.
+   */
+  knownMusicBrainzCredits(id: string): RecordingCredits | null | undefined {
+    return this.#musicBrainz.get(id);
+  }
+
+  /**
    * The recording on MusicBrainz, by the title and artist of the song version, or else of the video.
+   * A song keeps its credits, and a song version with no match keeps that too. Without the song
+   * version, the match uses the video's title, so a miss can try again later.
    */
   async musicBrainzCreditsOf(
     id: string,
@@ -545,8 +572,26 @@ export default class BrowseService extends Service {
     if (!title || !artist) return undefined;
 
     const recording = await findRecording(title, artist, described?.album);
+    const credits = recording ? await recordingCredits(recording) : undefined;
 
-    return recording ? recordingCredits(recording) : undefined;
+    if (credits || described) this.#keepMusicBrainz(id, credits ?? null);
+
+    return credits;
+  }
+
+  #keepMusicBrainz(id: string, credits: RecordingCredits | null) {
+    const kept = this.#musicBrainz;
+
+    kept.delete(id);
+    kept.set(id, credits);
+
+    for (const old of kept.keys()) {
+      if (kept.size <= MUSICBRAINZ_KEPT) break;
+
+      kept.delete(old);
+    }
+
+    writeStored(MUSICBRAINZ_KEY, Array.from(kept));
   }
 
   /**
