@@ -14,13 +14,20 @@ import { PlayHistory } from "#components/play-history.gts";
 import { SearchResults } from "#components/search-results.gts";
 import { SkipHistory } from "#components/skip-history.gts";
 import { SongCredits } from "#components/song-credits.gts";
+import { SongLyrics } from "#components/song-lyrics.gts";
 import { Stats } from "#components/stats.gts";
 import { UpNext } from "#components/up-next.gts";
 import { OPTIONAL_TILES, type OptionalTile, STARTS_NARROW } from "#services/tiles.ts";
 
 import type { TOC } from "@ember/component/template-only";
 import type BrowseService from "#services/browse.ts";
-import type { AlbumPage, ArtistPage, BrowsePage, CreditsPage } from "#services/browse.ts";
+import type {
+  AlbumPage,
+  ArtistPage,
+  BrowsePage,
+  CreditsPage,
+  LyricsPage,
+} from "#services/browse.ts";
 import type HistoryService from "#services/history.ts";
 import type SkipsService from "#services/skips.ts";
 import type TilesService from "#services/tiles.ts";
@@ -128,13 +135,18 @@ const PaneTile: TOC<{
         @closeLabel="Close {{page.title}}"
         data-pane={{page.key}}
       >
-        {{#let (artistOf page) (albumOf page) (creditsOf page) as |artist album credits|}}
+        {{#let
+          (artistOf page) (albumOf page) (creditsOf page) (lyricsOf page)
+          as |artist album credits lyrics|
+        }}
           {{#if artist}}
             <ArtistView @page={{artist}} />
           {{else if album}}
             <AlbumView @page={{album}} />
           {{else if credits}}
             <SongCredits @page={{credits}} />
+          {{else if lyrics}}
+            <SongLyrics @page={{lyrics}} />
           {{/if}}
         {{/let}}
       </Tile>
@@ -242,6 +254,10 @@ function albumOf(page: BrowsePage): AlbumPage | undefined {
 
 function creditsOf(page: BrowsePage): CreditsPage | undefined {
   return page.kind === "credits" ? page : undefined;
+}
+
+function lyricsOf(page: BrowsePage): LyricsPage | undefined {
+  return page.kind === "lyrics" ? page : undefined;
 }
 
 function pageOf(pane: Pane): BrowsePage | undefined {

@@ -30,10 +30,10 @@ interface Progress {
 }
 
 /**
- * How often the shown time follows the player while it plays.
- * The IFrame API has no event for the time.
+ * How often the shown time follows the player while it plays: often enough for the line of
+ * synced lyrics to change within a quarter second. The IFrame API has no event for the time.
  */
-const CLOCK_MS = 500;
+const CLOCK_MS = 250;
 
 /**
  * Song lookups that run at once. The songs next in the queue go first.
@@ -565,12 +565,15 @@ export default class RadioService extends Service {
     const time = player.getCurrentTime();
     const duration = player.getDuration();
 
-    if (Math.floor(time) !== Math.floor(this.time)) {
-      this.time = time;
-
+    if (time !== this.time) {
+      const second = Math.floor(time) !== Math.floor(this.time);
       const id = this.current;
 
-      if (id && this.state === YT.PlayerState.PLAYING) writeStored(PROGRESS_KEY, { id, time });
+      this.time = time;
+
+      if (second && id && this.state === YT.PlayerState.PLAYING) {
+        writeStored(PROGRESS_KEY, { id, time });
+      }
     }
 
     if (duration !== this.duration) this.duration = duration;
