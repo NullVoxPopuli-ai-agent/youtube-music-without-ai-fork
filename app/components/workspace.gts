@@ -326,6 +326,7 @@ export class Workspace extends Component<{ Element: HTMLDivElement }> {
       .stack {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
+        align-content: start;
         gap: var(--gap-3);
         padding: var(--padding-3);
       }

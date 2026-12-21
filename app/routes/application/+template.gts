@@ -62,6 +62,14 @@ import { Workspace } from "#components/workspace.gts";
     }
 
     /**
+     * The tiles take the free height, so that a header at the bottom sits at the bottom of the
+     * screen, also when the tiles are shorter than the screen. Sticky alone does not move it there.
+     */
+    .tiles {
+      flex: 1 0 auto;
+    }
+
+    /**
      * The header buttons, or one ⋮ menu with all of them when the header has no room.
      * The name and the buttons need about 80rem.
      */
