@@ -4,6 +4,7 @@ import { service } from "@ember/service";
 import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { SiteLink, SiteText } from "#components/site-link.gts";
 import { mergeCredits } from "#utils/credits.ts";
 import { messageOf } from "#utils/errors.ts";
 
@@ -142,14 +143,13 @@ export class SongCredits extends Component<{ Args: { page: CreditsPage } }> {
         <section class="sources">
           <h4>Sources</h4>
           <p>
-            YouTube:
+            <SiteLink @name="YouTube" />:
             {{#if this.youtube.isLoading}}
               <span class="note">loading…</span>
             {{else if this.youtube.error}}
-              <span class="error" role="alert">{{errorOf
-                  this.youtube.error
-                  "YouTube did not answer."
-                }}</span>
+              <span class="error" role="alert"><SiteText
+                  @text={{errorOf this.youtube.error "YouTube did not answer."}}
+                /></span>
             {{else if this.youtube.resolved}}
               the song's description
             {{else}}
@@ -157,14 +157,13 @@ export class SongCredits extends Component<{ Args: { page: CreditsPage } }> {
             {{/if}}
           </p>
           <p>
-            MusicBrainz:
+            <SiteLink @name="MusicBrainz" />:
             {{#if this.musicBrainz.isLoading}}
               <span class="note">loading…</span>
             {{else if this.musicBrainz.error}}
-              <span class="error" role="alert">{{errorOf
-                  this.musicBrainz.error
-                  "MusicBrainz did not answer."
-                }}</span>
+              <span class="error" role="alert"><SiteText
+                  @text={{errorOf this.musicBrainz.error "MusicBrainz did not answer."}}
+                /></span>
             {{else if this.musicBrainz.resolved}}
               <a
                 href={{this.musicBrainz.resolved.url}}

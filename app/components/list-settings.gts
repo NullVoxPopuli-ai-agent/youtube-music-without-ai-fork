@@ -3,6 +3,8 @@ import { service } from "@ember/service";
 
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { SiteLink } from "#components/site-link.gts";
+
 import type BlocklistService from "#services/blocklist.ts";
 
 const numbers = new Intl.NumberFormat();
@@ -38,11 +40,7 @@ export class ListSettings extends Component {
     <div class="settings">
       <p class="about">
         The
-        <a
-          href="https://github.com/CappyT/ammit"
-          target="_blank"
-          rel="noopener noreferrer"
-        >Ammit</a>
+        <SiteLink @name="Ammit" />
         list names artists that make music with AI. People checked the "AI" artists. A program
         picked the "Likely AI" ones and can be wrong, so Undo takes an artist off the list.
       </p>
@@ -55,7 +53,9 @@ export class ListSettings extends Component {
 
       <p class="status" data-test-list-status>
         {{#if this.state.isLoading}}
-          Loading the Ammit list…
+          Loading the
+          <SiteLink @name="Ammit" />
+          list…
         {{else if this.state.error}}
           The artist list did not load. The radio plays every song.
         {{else if this.state.resolved}}

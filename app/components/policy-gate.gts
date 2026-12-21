@@ -4,6 +4,8 @@ import { service } from "@ember/service";
 
 import { Button } from "nvp.ui/button";
 
+import { SiteLink } from "#components/site-link.gts";
+
 import type PolicyService from "#services/policy.ts";
 
 /**
@@ -18,11 +20,13 @@ export class PolicyGate extends Component<{ Blocks: { default: [] } }> {
     {{else}}
       <main class="gate" data-test-policy-gate>
         <h1>YT Music (without AI)</h1>
-        <p>A radio of YouTube songs that skips artists who make music with AI.</p>
+        <p>A radio of
+          <SiteLink @name="YouTube" />
+          songs that skips artists who make music with AI.</p>
         <p>
           Before you start, read the
-          <LinkTo @route="privacy">privacy policy</LinkTo>. The app plays songs from YouTube, so you
-          also agree to the
+          <LinkTo @route="privacy">privacy policy</LinkTo>. The app plays songs from
+          <SiteLink @name="YouTube" />, so you also agree to the
           <a
             href="https://www.youtube.com/t/terms"
             target="_blank"

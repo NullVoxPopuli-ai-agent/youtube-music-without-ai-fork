@@ -86,4 +86,17 @@ module("Rendering | song lyrics", function (hooks) {
     assert.dom("[data-test-lyrics-synced] button").doesNotExist();
     assert.dom("[data-test-lyrics-synced] li").exists({ count: 2 });
   });
+
+  test("a song with no lyrics links to the home page of LRCLIB", async function (assert) {
+    const browse = this.owner.lookup("service:browse") as BrowseService;
+    const page = new LyricsPage(browse, { id: ID, title: "Get Lucky" }, { versions: [] });
+
+    await render(<template><SongLyrics @page={{page}} /></template>);
+
+    assert.dom("[data-test-lyrics-none]").hasText("LRCLIB has no lyrics for this song.");
+    assert
+      .dom("[data-test-site-link='LRCLIB']")
+      .hasAttribute("href", "https://lrclib.net")
+      .hasAttribute("target", "_blank");
+  });
 });

@@ -5,6 +5,7 @@ import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { PlayableSong } from "#components/playable-song.gts";
+import { SiteLink } from "#components/site-link.gts";
 
 import type AccountService from "#services/account.ts";
 import type RadioService from "#services/radio.ts";
@@ -49,7 +50,8 @@ export class UpNext extends Component {
         </ol>
       {{else if this.waitingForSignIn}}
         <p class="empty" data-test-sign-in-to-load>
-          YouTube gives the songs of albums and playlists only after you sign in.
+          <SiteLink @name="YouTube" />
+          gives the songs of albums and playlists only after you sign in.
         </p>
         <Button @variant="primary" @onClick={{this.account.signIn}}>Sign in</Button>
       {{else if this.reading}}

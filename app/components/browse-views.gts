@@ -7,6 +7,7 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 import { ArtistLink } from "#components/artist-link.gts";
 import { FoundRow } from "#components/found-row.gts";
 import { PlayableSong } from "#components/playable-song.gts";
+import { SiteLink, SiteText } from "#components/site-link.gts";
 import { messageOf } from "#utils/errors.ts";
 import { uploadsOf } from "#utils/google.ts";
 
@@ -119,7 +120,7 @@ export class ArtistView extends Component<{ Args: { page: ArtistPage } }> {
           {{#if this.albums.isLoading}}
             <p class="note">Loading…</p>
           {{else if this.albums.error}}
-            <p class="error" role="alert">{{errorOf this.albums.error}}</p>
+            <p class="error" role="alert"><SiteText @text={{errorOf this.albums.error}} /></p>
           {{else}}
             <ul class="rows">
               {{#each this.albums.resolved key="id" as |album|}}
@@ -131,7 +132,7 @@ export class ArtistView extends Component<{ Args: { page: ArtistPage } }> {
                   />
                 </li>
               {{else}}
-                <li class="note">YouTube lists no albums for this artist.</li>
+                <li class="note"><SiteLink @name="YouTube" /> lists no albums for this artist.</li>
               {{/each}}
             </ul>
           {{/if}}
@@ -142,9 +143,9 @@ export class ArtistView extends Component<{ Args: { page: ArtistPage } }> {
           {{#if this.songs.isLoading}}
             <p class="note">Loading…</p>
           {{else if this.songs.error}}
-            <p class="error" role="alert" data-test-artist-songs-error>{{errorOf
-                this.songs.error
-              }}</p>
+            <p class="error" role="alert" data-test-artist-songs-error><SiteText
+                @text={{errorOf this.songs.error}}
+              /></p>
           {{else if this.songs.resolved}}
             <SongList @ids={{this.songs.resolved}} @known={{@page.known}} />
           {{/if}}
@@ -264,7 +265,7 @@ export class AlbumView extends Component<{ Args: { page: AlbumPage } }> {
       {{#if this.songs.isLoading}}
         <p class="note">Loading…</p>
       {{else if this.songs.error}}
-        <p class="error" role="alert">{{errorOf this.songs.error}}</p>
+        <p class="error" role="alert"><SiteText @text={{errorOf this.songs.error}} /></p>
       {{else if this.songs.resolved}}
         <SongList @ids={{this.songs.resolved}} @known={{@page.known}} />
       {{/if}}

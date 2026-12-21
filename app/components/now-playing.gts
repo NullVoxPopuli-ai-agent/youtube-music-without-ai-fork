@@ -9,6 +9,7 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { ArtistLink } from "#components/artist-link.gts";
 import { Scrubber } from "#components/scrubber.gts";
+import { SiteText } from "#components/site-link.gts";
 import { SongMenu } from "#components/song-menu.gts";
 import { aiLabel } from "#utils/ammit.ts";
 import { messageOf } from "#utils/errors.ts";
@@ -177,7 +178,7 @@ export class NowPlaying extends Component {
           {{#if this.switching.isLoading}}
             <p class="muted small">Finding the other version…</p>
           {{else if this.switchError}}
-            <p class="error small" role="alert">{{this.switchError}}</p>
+            <p class="error small" role="alert"><SiteText @text={{this.switchError}} /></p>
           {{/if}}
         </div>
       {{/if}}
@@ -286,7 +287,7 @@ export class NowPlaying extends Component {
       </div>
 
       {{#if this.ratingError}}
-        <p class="error" role="alert">{{this.ratingError}}</p>
+        <p class="error" role="alert"><SiteText @text={{this.ratingError}} /></p>
       {{/if}}
 
     </div>

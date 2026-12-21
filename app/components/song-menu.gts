@@ -6,6 +6,7 @@ import { Button } from "nvp.ui/button";
 import { Menu } from "nvp.ui/menu";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { SiteText } from "#components/site-link.gts";
 import { messageOf } from "#utils/errors.ts";
 import MoreIcon from "~icons/material-symbols/more-vert";
 import ExternalIcon from "~icons/material-symbols/open-in-new";
@@ -212,7 +213,7 @@ export class SongMenu extends Component<Signature> {
       </m.Content>
     </Menu>
     {{#if this.error}}
-      <span class="error" role="alert">{{this.error}}</span>
+      <span class="error" role="alert"><SiteText @text={{this.error}} /></span>
     {{else if this.copied}}
       <span class="note" role="status" data-test-copied>Link copied</span>
     {{/if}}

@@ -6,6 +6,7 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { FoundRow } from "#components/found-row.gts";
 import { PlayableSong } from "#components/playable-song.gts";
+import { SiteLink, SiteText } from "#components/site-link.gts";
 import { artistOfChannel } from "#services/browse.ts";
 import { messageOf } from "#utils/errors.ts";
 import { uploadsOf } from "#utils/google.ts";
@@ -122,9 +123,9 @@ export class LibrarySection extends Component<{ Args: { section: Section } }> {
         </ul>
       {{else}}
         {{#if this.error}}
-          <p class="error" role="alert">{{this.error}}</p>
+          <p class="error" role="alert"><SiteText @text={{this.error}} /></p>
         {{/if}}
-        <p class="note">Sign in with Google to see {{this.name}}.</p>
+        <p class="note">Sign in with <SiteLink @name="Google" /> to see {{this.name}}.</p>
         <Button
           @variant="primary"
           @disabled={{this.account.notConfigured}}

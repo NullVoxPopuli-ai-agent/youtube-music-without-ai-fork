@@ -4,6 +4,7 @@ import { service } from "@ember/service";
 import { modifier } from "ember-modifier";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { SiteText } from "#components/site-link.gts";
 import { loadYouTubeApi } from "#utils/youtube.ts";
 
 import type RadioService from "#services/radio.ts";
@@ -66,7 +67,7 @@ class YouTubeMix extends Component<Signature> {
 
   <template>
     {{#if this.error}}
-      <p class="player error" role="alert">{{this.error}}</p>
+      <p class="player error" role="alert"><SiteText @text={{this.error}} /></p>
     {{else}}
       <div class="player" data-test-player ...attributes>
         <div class="frame" {{this.mount}}></div>

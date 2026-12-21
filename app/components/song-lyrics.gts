@@ -6,6 +6,7 @@ import { modifier } from "ember-modifier";
 import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { SiteLink, SiteText } from "#components/site-link.gts";
 import { messageOf } from "#utils/errors.ts";
 import { lineAt, linesOf, pickLyrics } from "#utils/lrclib.ts";
 
@@ -124,7 +125,7 @@ export class SongLyrics extends Component<{ Args: { page: LyricsPage } }> {
         {{#if this.versions.isLoading}}
           <p class="note">Loading…</p>
         {{else if this.error}}
-          <p class="error" role="alert">{{this.error}}</p>
+          <p class="error" role="alert"><SiteText @text={{this.error}} /></p>
         {{else if this.lyrics.instrumental}}
           <p class="note">This song has no lyrics: it is instrumental.</p>
         {{else if this.lines}}
@@ -154,13 +155,14 @@ export class SongLyrics extends Component<{ Args: { page: LyricsPage } }> {
         {{else if this.lyrics.plain}}
           <p class="plain" data-test-lyrics-plain>{{this.lyrics.plain}}</p>
         {{else}}
-          <p class="note">LRCLIB has no lyrics for this song.</p>
+          <p class="note" data-test-lyrics-none><SiteLink @name="LRCLIB" />
+            has no lyrics for this song.</p>
         {{/if}}
 
         {{#if this.lyrics}}
           <p class="source">
             Lyrics from
-            <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer">LRCLIB</a>:
+            <SiteLink @name="LRCLIB" />:
             {{this.lyrics.artist}},
             {{this.lyrics.album}}
           </p>

@@ -6,6 +6,7 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { FoundRow } from "#components/found-row.gts";
 import { PlayableSong } from "#components/playable-song.gts";
+import { SiteLink, SiteText } from "#components/site-link.gts";
 import { artistOfChannel } from "#services/browse.ts";
 import { SEARCH_KINDS } from "#services/search.ts";
 import { messageOf } from "#utils/errors.ts";
@@ -139,15 +140,16 @@ export class SearchResults extends Component {
           <Button type="submit" @variant="primary">Search</Button>
         </div>
         <p class="note">
-          Songs and artists use 100 of the 10,000 YouTube quota units of the day, and albums 100
-          more.
+          Songs and artists use 100 of the 10,000
+          <SiteLink @name="YouTube" />
+          quota units of the day, and albums 100 more.
         </p>
       </form>
 
       {{#if this.state.isLoading}}
         <p class="note">Searching…</p>
       {{else if this.error}}
-        <p class="error" role="alert">{{this.error}}</p>
+        <p class="error" role="alert"><SiteText @text={{this.error}} /></p>
       {{else if this.state.resolved}}
         {{#each this.search.searched as |kind|}}
           <section class="group" data-test-results={{kind}}>

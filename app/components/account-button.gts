@@ -4,6 +4,7 @@ import { service } from "@ember/service";
 import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { SiteText } from "#components/site-link.gts";
 import { LIBRARY_TILES } from "#services/tiles.ts";
 import { messageOf } from "#utils/errors.ts";
 
@@ -72,7 +73,7 @@ export class AccountButton extends Component {
         in</Button>
     {{/if}}
     {{#if this.error}}
-      <span class="error" role="alert">{{this.error}}</span>
+      <span class="error" role="alert"><SiteText @text={{this.error}} /></span>
     {{/if}}
 
     <style scoped>
