@@ -339,6 +339,11 @@ export class NowPlaying extends Component {
          * A vertical video gets narrower, not taller than this height.
          */
         inline-size: min(100%, calc(60dvh * var(--screen-aspect)));
+        /**
+         * The YouTube IFrame API requires a player of at least 200px by 200px. A wide video gets bars above and below.
+         */
+        min-inline-size: 200px;
+        min-block-size: 200px;
         border-radius: var(--radius);
         background: color-mix(in oklab, var(--color-page-background), var(--color-text) 10%);
       }
