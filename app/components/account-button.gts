@@ -57,7 +57,9 @@ export class AccountButton extends Component {
 
   <template>
     {{#if this.account.signedIn}}
-      <Button @variant="bare" @onClick={{this.account.signOut}}>Sign out</Button>
+      <span class="sign-out">
+        <Button @variant="bare" @onClick={{this.account.signOut}}>Sign out</Button>
+      </span>
     {{else if this.account.configured}}
       <Button
         @variant="primary"
@@ -74,6 +76,19 @@ export class AccountButton extends Component {
     {{/if}}
 
     <style scoped>
+      /**
+       * When the header shows the ⋮ menu, Sign out is in that menu.
+       */
+      .sign-out {
+        display: contents;
+      }
+
+      @container (width < 82rem) {
+        .sign-out {
+          display: none;
+        }
+      }
+
       .error {
         color: var(--color-danger);
         font-size: 0.875rem;

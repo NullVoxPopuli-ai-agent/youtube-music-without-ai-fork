@@ -9,6 +9,7 @@ import { LIBRARY_TILES, type OptionalTile } from "#services/tiles.ts";
 import CheckIcon from "~icons/material-symbols/check";
 import MoreIcon from "~icons/material-symbols/more-vert";
 
+import type AccountService from "#services/account.ts";
 import type LibraryService from "#services/library.ts";
 import type { LibrarySection } from "#services/library.ts";
 import type RadioService from "#services/radio.ts";
@@ -30,6 +31,7 @@ const TILES: { tile: OptionalTile; label: string }[] = [
  * The header buttons in one ⋮ menu, for when the header has no room for them.
  */
 export class HeaderMenu extends Component {
+  @service declare account: AccountService;
   @service declare tiles: TilesService;
   @service declare library: LibraryService;
   @service declare radio: RadioService;
@@ -124,6 +126,13 @@ export class HeaderMenu extends Component {
             Dark mode
           </items.Item>
         </div>
+        {{#if this.account.signedIn}}
+          <items.Separator />
+          <items.Item @onSelect={{this.account.signOut}} data-test-menu-sign-out>
+            <span class="check"></span>
+            Sign out
+          </items.Item>
+        {{/if}}
       </m.Content>
     </Menu>
 
