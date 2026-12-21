@@ -5,6 +5,7 @@ import { Button } from "nvp.ui/button";
 import { Dialog } from "nvp.ui/dialog";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { SiteText } from "#components/site-link.gts";
 import { messageOf } from "#utils/errors.ts";
 
 import type PlaylistsService from "#services/playlists.ts";
@@ -43,7 +44,7 @@ export class PlaylistPicker extends Component {
         {{else if this.list.isLoading}}
           <p>Loading your playlists…</p>
         {{else if this.list.error}}
-          <p class="error" role="alert">{{errorOf this.list.error}}</p>
+          <p class="error" role="alert"><SiteText @text={{errorOf this.list.error}} /></p>
         {{else if this.list.resolved.length}}
           <ul class="playlists">
             {{#each this.list.resolved as |playlist|}}
@@ -65,7 +66,7 @@ export class PlaylistPicker extends Component {
         {{#if this.adding.isLoading}}
           <p>Adding…</p>
         {{else if this.adding.error}}
-          <p class="error" role="alert">{{errorOf this.adding.error}}</p>
+          <p class="error" role="alert"><SiteText @text={{errorOf this.adding.error}} /></p>
         {{/if}}
       </d.Dialog>
     </Dialog>

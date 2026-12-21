@@ -4,6 +4,7 @@ import { service } from "@ember/service";
 
 import { Button } from "nvp.ui/button";
 
+import { SiteText } from "#components/site-link.gts";
 import { youTubeIdOf, youTubeListOf } from "#utils/youtube.ts";
 
 import type MixesService from "#services/mixes.ts";
@@ -57,7 +58,7 @@ export class StartForm extends Component {
         <Button type="submit" @variant="primary">Start</Button>
       </div>
       {{#if this.error}}
-        <p id="song-error" class="error">{{this.error}}</p>
+        <p id="song-error" class="error"><SiteText @text={{this.error}} /></p>
       {{/if}}
     </form>
 
