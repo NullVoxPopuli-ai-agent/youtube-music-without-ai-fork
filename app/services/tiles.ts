@@ -11,7 +11,7 @@ const STORAGE_KEY = "radio-filter/shown-tiles-2";
 /**
  * The tiles that the header shows and hides. Now playing always shows. Each artist and album has
  * its own tile, which the browse service keeps.
- * The order is the order of the header buttons, and of the tiles on a phone.
+ * The order is the order of the header buttons.
  */
 export const OPTIONAL_TILES = [
   "search",
@@ -30,7 +30,13 @@ export type OptionalTile = (typeof OPTIONAL_TILES)[number];
 
 export const LIBRARY_TILES: readonly OptionalTile[] = ["playlists", "liked", "artists"];
 
-const SHOWN_AT_FIRST: OptionalTile[] = ["home", "up-next"];
+/**
+ * Whether the first visit is on a narrow screen, such as a phone.
+ * There, the tiles start as Now playing over Up next.
+ */
+export const STARTS_NARROW = window.matchMedia("(width < 60rem)").matches;
+
+const SHOWN_AT_FIRST: OptionalTile[] = STARTS_NARROW ? ["up-next"] : ["home", "up-next"];
 
 /**
  * Which optional tiles show.
