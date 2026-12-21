@@ -4,9 +4,16 @@ import Service, { service } from "@ember/service";
 
 import { creditsOfDescription, type DescribedCredits } from "#utils/credits.ts";
 import { albumOfDescription, type Found, songFromFound, uploadsOf } from "#utils/google.ts";
+import { type Lyrics, searchLyrics } from "#utils/lrclib.ts";
 import { findRecording, type RecordingCredits, recordingCredits } from "#utils/musicbrainz.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
-import { artistNameOf, isTopicChannel, type Song, songTitleOf } from "#utils/youtube.ts";
+import {
+  artistNameOf,
+  cleanTitle,
+  isTopicChannel,
+  type Song,
+  songTitleOf,
+} from "#utils/youtube.ts";
 
 import type AccountService from "#services/account.ts";
 import type RadioService from "#services/radio.ts";
@@ -81,10 +88,23 @@ interface CreditsSaved {
   musicBrainz?: RecordingCredits;
 }
 
+export interface LyricsRef {
+  id: string;
+  /**
+   * The song's title when the tile opened, for the title bar after a reload.
+   */
+  title?: string;
+}
+
+interface LyricsSaved {
+  versions: Lyrics[];
+}
+
 type StoredPage =
   | { kind: "artist"; ref: ArtistRef; saved?: ArtistSaved }
   | { kind: "album"; ref: AlbumRef; saved?: AlbumSaved }
-  | { kind: "credits"; ref: CreditsRef; saved?: CreditsSaved };
+  | { kind: "credits"; ref: CreditsRef; saved?: CreditsSaved }
+  | { kind: "lyrics"; ref: LyricsRef; saved?: LyricsSaved };
 
 function idsOf(songs: readonly Song[]) {
   return songs.map((song) => song.id);
@@ -317,7 +337,63 @@ export class CreditsPage {
   }
 }
 
-export type BrowsePage = ArtistPage | AlbumPage | CreditsPage;
+/**
+ * A Lyrics tile: the versions of the song's lyrics on LRCLIB. They load from a click,
+ * and stay after a reload.
+ */
+export class LyricsPage {
+  readonly kind = "lyrics";
+  readonly key: string;
+  readonly ref: LyricsRef;
+  #browse: BrowseService;
+
+  @tracked versions: Promise<Lyrics[]> | undefined;
+
+  saved: LyricsSaved | undefined;
+
+  constructor(browse: BrowseService, ref: LyricsRef, saved?: LyricsSaved) {
+    this.#browse = browse;
+    this.ref = ref;
+    this.key = LyricsPage.keyOf(ref);
+
+    if (saved) {
+      this.saved = saved;
+      this.versions = Promise.resolve(saved.versions);
+    }
+  }
+
+  static keyOf(ref: LyricsRef) {
+    return `lyrics:${ref.id}`;
+  }
+
+  get title() {
+    const title = this.#browse.radio.songs.get(this.ref.id)?.title ?? this.ref.title;
+
+    return title ? `Lyrics: ${title}` : "Lyrics";
+  }
+
+  get loaded() {
+    return this.versions !== undefined;
+  }
+
+  load = () => {
+    const versions = this.#browse.lyricsOf(this.ref.id);
+
+    this.versions = versions;
+    void this.#keep(versions);
+  };
+
+  async #keep(versions: Promise<Lyrics[]>) {
+    try {
+      this.saved = { versions: await versions };
+      this.#browse.save();
+    } catch {
+      /* The tile shows the error, and the last saved lyrics stay for the next reload. */
+    }
+  }
+}
+
+export type BrowsePage = ArtistPage | AlbumPage | CreditsPage | LyricsPage;
 
 function pageOf(browse: BrowseService, page: StoredPage): BrowsePage {
   switch (page.kind) {
@@ -327,6 +403,8 @@ function pageOf(browse: BrowseService, page: StoredPage): BrowsePage {
       return new AlbumPage(browse, page.ref, page.saved);
     case "credits":
       return new CreditsPage(browse, page.ref, page.saved);
+    case "lyrics":
+      return new LyricsPage(browse, page.ref, page.saved);
   }
 }
 
@@ -340,7 +418,7 @@ export default class BrowseService extends Service {
   @service declare versions: VersionsService;
 
   /**
-   * The open Artist, Album, and Song credits tiles, in the order that they opened, which is also
+   * The open Artist, Album, Song credits, and Lyrics tiles, in the order that they opened, which is also
    * their order in the saved layout. A reload keeps them with what they showed.
    */
   pages = trackedArray<BrowsePage>(
@@ -380,6 +458,12 @@ export default class BrowseService extends Service {
     const ref = { id, title: this.radio.songs.get(id)?.title };
 
     this.#open(this.#find(CreditsPage.keyOf(ref)) ?? new CreditsPage(this, ref));
+  };
+
+  openLyrics = (id: string) => {
+    const ref = { id, title: this.radio.songs.get(id)?.title };
+
+    this.#open(this.#find(LyricsPage.keyOf(ref)) ?? new LyricsPage(this, ref));
   };
 
   close = (page: BrowsePage) => {
@@ -554,6 +638,23 @@ export default class BrowseService extends Service {
    */
   knownMusicBrainzCredits(id: string): RecordingCredits | null | undefined {
     return this.#musicBrainz.get(id);
+  }
+
+  /**
+   * The lyrics of a song, by its title without "(Official Video)" and the like, and its artist.
+   * A music video's title often starts with the artist, "Artist - Title", and its channel
+   * can be a label's, so the title names the artist then.
+   */
+  async lyricsOf(id: string): Promise<Lyrics[]> {
+    const song = await this.radio.lookupSong(id);
+
+    if (!song) throw new Error("YouTube does not describe this song, so its lyrics are unknown.");
+
+    const title = songTitleOf(song);
+    const named = title === song.title || isTopicChannel(song.author);
+    const artist = named ? artistNameOf(song.author) : (song.title.split(" - ")[0] as string);
+
+    return searchLyrics(cleanTitle(title), artist.trim());
   }
 
   /**
