@@ -9,6 +9,7 @@ import { LIBRARY_TILES, type OptionalTile } from "#services/tiles.ts";
 import CheckIcon from "~icons/material-symbols/check";
 import MoreIcon from "~icons/material-symbols/more-vert";
 
+import type RouterService from "@ember/routing/router-service";
 import type AccountService from "#services/account.ts";
 import type LibraryService from "#services/library.ts";
 import type { LibrarySection } from "#services/library.ts";
@@ -35,6 +36,11 @@ export class HeaderMenu extends Component {
   @service declare tiles: TilesService;
   @service declare library: LibraryService;
   @service declare radio: RadioService;
+  @service declare router: RouterService;
+
+  get privacyUrl() {
+    return this.router.urlFor("privacy");
+  }
 
   toggle = (tile: OptionalTile) => {
     const opening = !this.tiles.shows(tile);
@@ -133,6 +139,16 @@ export class HeaderMenu extends Component {
             Sign out
           </items.Item>
         {{/if}}
+        <items.Separator />
+        <items.LinkItem
+          @href={{this.privacyUrl}}
+          target="_blank"
+          rel="noopener"
+          data-test-menu-privacy
+        >
+          <span class="check"></span>
+          Privacy
+        </items.LinkItem>
       </m.Content>
     </Menu>
 
