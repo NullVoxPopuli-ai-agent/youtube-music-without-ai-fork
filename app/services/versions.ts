@@ -3,21 +3,14 @@ import Service, { service } from "@ember/service";
 
 import { type Found, songFromFound } from "#utils/google.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
+import { artistNameOf, isSongVersion, type Song } from "#utils/youtube.ts";
 
 import type AccountService from "#services/account.ts";
 import type RadioService from "#services/radio.ts";
-import type { Song } from "#utils/youtube.ts";
 
 const STORAGE_KEY = "radio-filter/versions";
 
 export type Version = "song" | "video";
-
-/**
- * "Name - Topic" channels are YouTube's own audio-only uploads of songs.
- */
-function isSong(song: Song): boolean {
-  return /\s-\sTopic$/i.test(song.author);
-}
 
 /**
  * A title without "(Official Video)", "[4K]", "ft. …" and the like.
@@ -37,13 +30,6 @@ function coreOf(title: string): string {
     .toLocaleLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
-}
-
-/**
- * The artist of a song: the channel without " - Topic" or "VEVO".
- */
-function artistOf(song: Song): string {
-  return song.author.replace(/\s+-\s+Topic$/i, "").replace(/VEVO$/i, "");
 }
 
 /**
@@ -68,7 +54,7 @@ export default class VersionsService extends Service {
   #pairs = new Map<string, string>(readStored<[string, string][]>(STORAGE_KEY) ?? []);
 
   versionOf(song: Song): Version {
-    return isSong(song) ? "song" : "video";
+    return isSongVersion(song) ? "song" : "video";
   }
 
   /**
@@ -125,7 +111,9 @@ export default class VersionsService extends Service {
 
     if (known) return known;
 
-    const found = await this.account.searchMusic(`${artistOf(song)} ${cleanTitle(titleOf(song))}`);
+    const found = await this.account.searchMusic(
+      `${artistNameOf(song.author)} ${cleanTitle(titleOf(song))}`,
+    );
     const match = this.#pick(found, song, version);
 
     if (!match) return undefined;

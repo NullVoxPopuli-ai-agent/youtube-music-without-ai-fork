@@ -11,6 +11,7 @@ import { ArtistLink } from "#components/artist-link.gts";
 import { Scrubber } from "#components/scrubber.gts";
 import { SongMenu } from "#components/song-menu.gts";
 import { aiLabel } from "#utils/ammit.ts";
+import { messageOf } from "#utils/errors.ts";
 import { WIDE } from "#utils/youtube.ts";
 import PauseIcon from "~icons/material-symbols/pause-rounded";
 import PlayIcon from "~icons/material-symbols/play-arrow-rounded";
@@ -28,6 +29,8 @@ import type RatingsService from "#services/ratings.ts";
 import type SkipsService from "#services/skips.ts";
 import type VersionsService from "#services/versions.ts";
 import type { Rating } from "#utils/google.ts";
+
+const START_FIRST = "Start a radio first";
 
 /**
  * The song that plays, and its controls. The last skipped song is in the header.
@@ -56,9 +59,7 @@ export class NowPlaying extends Component {
   }
 
   get noVersions() {
-    if (!this.account.configured) return "Google sign-in is not set up for this app yet";
-
-    return this.song ? undefined : "Looking up the song…";
+    return this.account.notConfigured ?? (this.song ? undefined : "Looking up the song…");
   }
 
   get switching() {
@@ -68,9 +69,7 @@ export class NowPlaying extends Component {
   }
 
   get switchError() {
-    const error = this.switching?.error;
-
-    return error ? (error.original as Error | undefined)?.message : undefined;
+    return messageOf(this.switching?.error);
   }
 
   /**
@@ -104,13 +103,15 @@ export class NowPlaying extends Component {
   }
 
   get noPlayer() {
-    return this.radio.player ? undefined : "Start a radio first";
+    return this.radio.player ? undefined : START_FIRST;
+  }
+
+  get noSong() {
+    return this.radio.current ? undefined : START_FIRST;
   }
 
   get noRating() {
-    if (!this.account.configured) return "Google sign-in is not set up for this app yet";
-
-    return this.radio.current ? undefined : "Start a radio first";
+    return this.account.notConfigured ?? this.noSong;
   }
 
   get current(): Rating | undefined {
@@ -128,9 +129,7 @@ export class NowPlaying extends Component {
   }
 
   get ratingError() {
-    const error = this.rating ? getPromiseState(this.rating).error : undefined;
-
-    return error ? (error.original as Error | undefined)?.message : undefined;
+    return messageOf(this.rating ? getPromiseState(this.rating).error : undefined);
   }
 
   toggleLike = () => {
@@ -358,7 +357,7 @@ export class NowPlaying extends Component {
 
       .empty span {
         font-size: 0.875rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       .switch {
@@ -395,7 +394,7 @@ export class NowPlaying extends Component {
 
       .author,
       .muted {
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       /**
@@ -481,7 +480,7 @@ export class NowPlaying extends Component {
 
       .error {
         margin: 0;
-        color: var(--color-danger);
+        color: var(--color-danger-text);
         text-align: center;
       }
 

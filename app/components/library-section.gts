@@ -5,8 +5,9 @@ import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { FoundRow } from "#components/found-row.gts";
-import { SongActions } from "#components/song-actions.gts";
-import { SongRow } from "#components/song-row.gts";
+import { PlayableSong } from "#components/playable-song.gts";
+import { artistOfChannel } from "#services/browse.ts";
+import { messageOf } from "#utils/errors.ts";
 import { uploadsOf } from "#utils/google.ts";
 
 import type AccountService from "#services/account.ts";
@@ -60,11 +61,7 @@ export class LibrarySection extends Component<{ Args: { section: Section } }> {
   }
 
   get error() {
-    const error = this.state?.error;
-
-    return error
-      ? ((error.original as Error | undefined)?.message ?? "YouTube did not answer.")
-      : undefined;
+    return messageOf(this.state?.error, "YouTube did not answer.");
   }
 
   get name() {
@@ -84,14 +81,10 @@ export class LibrarySection extends Component<{ Args: { section: Section } }> {
     return (promise && getPromiseState(promise).resolved) ?? [];
   }
 
-  get noAccount() {
-    return this.account.configured ? undefined : "Google sign-in is not set up for this app yet";
-  }
-
   playList = (id: string) => this.radio.playList(id);
   playArtist = (found: Found) => this.radio.playList(uploadsOf(found.channelId));
   openArtist = (found: Found) =>
-    this.browse.openArtist({ name: found.title, channelId: found.channelId });
+    this.browse.openArtist(artistOfChannel(found.title, found.channel, found.channelId));
 
   <template>
     <div class="section" data-test-library={{@section}}>
@@ -108,20 +101,7 @@ export class LibrarySection extends Component<{ Args: { section: Section } }> {
           {{else if (eq @section "liked")}}
             {{#each this.found key="id" as |song|}}
               <li>
-                <SongRow @id={{song.id}} as |skipped|>
-                  <span class="controls">
-                    {{#if skipped}}
-                      <span class="play"></span>
-                    {{else}}
-                      <Button
-                        class="play"
-                        @variant="bare"
-                        @onClick={{fn this.radio.playNow song.id}}
-                      >Play</Button>
-                    {{/if}}
-                    <SongActions @id={{song.id}} />
-                  </span>
-                </SongRow>
+                <PlayableSong @id={{song.id}} />
               </li>
             {{else}}
               <li class="note">No liked songs.</li>
@@ -147,7 +127,7 @@ export class LibrarySection extends Component<{ Args: { section: Section } }> {
         <p class="note">Sign in with Google to see {{this.name}}.</p>
         <Button
           @variant="primary"
-          @disabled={{this.noAccount}}
+          @disabled={{this.account.notConfigured}}
           @onClick={{fn this.library.signInAndLoad @section}}
           data-test-library-sign-in
         >Sign in</Button>
@@ -182,20 +162,10 @@ export class LibrarySection extends Component<{ Args: { section: Section } }> {
         padding-inline: var(--padding-3);
       }
 
-      .controls {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--gap-1);
-      }
-
-      .controls .play {
-        min-inline-size: 3.5rem;
-      }
-
       .note {
         margin: 0;
         font-size: 0.875rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       .error {

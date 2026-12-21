@@ -5,12 +5,12 @@ import { Button } from "nvp.ui/button";
 import { Dialog } from "nvp.ui/dialog";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { messageOf } from "#utils/errors.ts";
+
 import type PlaylistsService from "#services/playlists.ts";
 
-function messageOf(error: { original?: unknown } | undefined | null) {
-  return error
-    ? ((error.original as Error | undefined)?.message ?? "Something went wrong.")
-    : undefined;
+function errorOf(error: { original?: unknown } | undefined | null) {
+  return messageOf(error, "Something went wrong.");
 }
 
 /**
@@ -43,7 +43,7 @@ export class PlaylistPicker extends Component {
         {{else if this.list.isLoading}}
           <p>Loading your playlists…</p>
         {{else if this.list.error}}
-          <p class="error" role="alert">{{messageOf this.list.error}}</p>
+          <p class="error" role="alert">{{errorOf this.list.error}}</p>
         {{else if this.list.resolved.length}}
           <ul class="playlists">
             {{#each this.list.resolved as |playlist|}}
@@ -65,7 +65,7 @@ export class PlaylistPicker extends Component {
         {{#if this.adding.isLoading}}
           <p>Adding…</p>
         {{else if this.adding.error}}
-          <p class="error" role="alert">{{messageOf this.adding.error}}</p>
+          <p class="error" role="alert">{{errorOf this.adding.error}}</p>
         {{/if}}
       </d.Dialog>
     </Dialog>
@@ -89,7 +89,7 @@ export class PlaylistPicker extends Component {
 
       .count {
         font-size: 0.875rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       p {

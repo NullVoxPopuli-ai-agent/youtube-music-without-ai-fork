@@ -64,10 +64,6 @@ export class Home extends Component {
     return songsOf(this.home.top);
   }
 
-  get noAccount() {
-    return this.account.configured ? undefined : "Google sign-in is not set up for this app yet";
-  }
-
   <template>
     <div class="home" data-test-home>
       <StartForm />
@@ -114,7 +110,7 @@ export class Home extends Component {
           </div>
         {{else}}
           <Button
-            @disabled={{this.noAccount}}
+            @disabled={{this.account.notConfigured}}
             @onClick={{fn this.library.signInAndLoad "liked"}}
             data-test-home-liked
           >Show my liked songs</Button>
@@ -131,7 +127,7 @@ export class Home extends Component {
           </div>
         {{else}}
           <Button
-            @disabled={{this.noAccount}}
+            @disabled={{this.account.notConfigured}}
             @onClick={{this.home.signInAndLoadTop}}
             data-test-home-top
           >Show top music videos</Button>
@@ -190,7 +186,7 @@ export class Home extends Component {
       .note {
         margin: 0;
         font-size: 0.875rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
     </style>
   </template>

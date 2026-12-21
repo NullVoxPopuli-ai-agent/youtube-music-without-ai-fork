@@ -6,6 +6,15 @@
  * nvp.ui components import variables.css again, after this file,
  * so each selector here has one more type selector, to win over it.
  */
+/**
+ * Secondary text, such as notes and the artist under a title.
+ */
+html:root,
+html .theme-light,
+html .theme-dark {
+  --color-muted-text: color-mix(in oklab, var(--color-text) 65%, transparent);
+}
+
 html:root,
 html .theme-light {
   --font: "Roboto", "Arial", sans-serif;

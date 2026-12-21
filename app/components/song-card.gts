@@ -68,7 +68,7 @@ export const SongCard: TOC<{
 
     .author {
       font-size: 0.8125rem;
-      color: color-mix(in oklab, var(--color-text) 65%, transparent);
+      color: var(--color-muted-text);
     }
   </style>
 </template>;

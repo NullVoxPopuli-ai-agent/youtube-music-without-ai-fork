@@ -79,7 +79,7 @@ export class StartForm extends Component {
 
       .error {
         margin: 0;
-        color: var(--color-danger);
+        color: var(--color-danger-text);
       }
     </style>
   </template>

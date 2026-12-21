@@ -77,7 +77,7 @@ export class HeaderSearch extends Component {
         inline-size: 1.125rem;
         block-size: 1.125rem;
         pointer-events: none;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       input {

@@ -6,6 +6,7 @@ import { Button } from "nvp.ui/button";
 import { Menu } from "nvp.ui/menu";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { messageOf } from "#utils/errors.ts";
 import MoreIcon from "~icons/material-symbols/more-vert";
 import ExternalIcon from "~icons/material-symbols/open-in-new";
 
@@ -61,11 +62,9 @@ export class SongMenu extends Component<Signature> {
     const { finding } = this.browse;
     const found = finding ? getPromiseState(finding).error : undefined;
 
-    if (found) return (found.original as Error | undefined)?.message;
+    if (found) return messageOf(found);
 
-    const error = this.action ? getPromiseState(this.action).error : undefined;
-
-    return error ? (error.original as Error | undefined)?.message : undefined;
+    return messageOf(this.action ? getPromiseState(this.action).error : undefined);
   }
 
   rate = (rating: Rating) => {
@@ -243,12 +242,12 @@ export class SongMenu extends Component<Signature> {
         padding: var(--padding-1) var(--padding-3) 0;
         font-size: 0.75rem;
         font-weight: 600;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       .note {
         font-size: 0.75rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       .error {

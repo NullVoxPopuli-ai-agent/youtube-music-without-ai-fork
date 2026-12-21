@@ -4,11 +4,11 @@ import Service, { service } from "@ember/service";
 
 import { albumOfDescription, type Found, songFromFound, uploadsOf } from "#utils/google.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
+import { artistNameOf, isTopicChannel, type Song } from "#utils/youtube.ts";
 
 import type AccountService from "#services/account.ts";
 import type RadioService from "#services/radio.ts";
 import type VersionsService from "#services/versions.ts";
-import type { Song } from "#utils/youtube.ts";
 
 export interface ArtistRef {
   name: string;
@@ -33,10 +33,11 @@ export interface AlbumRef {
  */
 const ALBUMS_FOR_SONGS = 3;
 
-const TOPIC = /\s+-\s+Topic$/i;
-
-function nameOf(channel: string): string {
-  return channel.replace(TOPIC, "").replace(/VEVO$/i, "");
+/**
+ * An artist by a channel of theirs: the " - Topic" channel, or their own channel.
+ */
+export function artistOfChannel(name: string, channel: string, channelId: string): ArtistRef {
+  return isTopicChannel(channel) ? { name, topicId: channelId } : { name, channelId };
 }
 
 function sameTitle(a: string, b: string): boolean {
@@ -351,8 +352,8 @@ export default class BrowseService extends Service {
   async artistOfSong(id: string): Promise<ArtistRef> {
     const song = await this.radio.lookupSong(id);
 
-    if (song && TOPIC.test(song.author) && song.channelId) {
-      return { name: nameOf(song.author), topicId: song.channelId };
+    if (song && isTopicChannel(song.author) && song.channelId) {
+      return { name: artistNameOf(song.author), topicId: song.channelId };
     }
 
     await this.account.ensureSignedIn();
@@ -361,9 +362,11 @@ export default class BrowseService extends Service {
 
     if (!details) throw new Error("YouTube did not give the artist of this song.");
 
-    return TOPIC.test(details.channelTitle)
-      ? { name: nameOf(details.channelTitle), topicId: details.channelId }
-      : { name: nameOf(details.channelTitle), channelId: details.channelId };
+    return artistOfChannel(
+      artistNameOf(details.channelTitle),
+      details.channelTitle,
+      details.channelId,
+    );
   }
 
   /**
@@ -383,7 +386,7 @@ export default class BrowseService extends Service {
 
     if (!details || !title) throw new Error("YouTube has no album for this song.");
 
-    const artist = { name: nameOf(details.channelTitle), topicId: details.channelId };
+    const artist = { name: artistNameOf(details.channelTitle), topicId: details.channelId };
     const owned = await this.account.channelPlaylists(details.channelId);
     let album = owned.find((found) => found.kind === "album" && sameTitle(found.title, title));
 

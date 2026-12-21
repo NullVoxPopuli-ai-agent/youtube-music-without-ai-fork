@@ -4,8 +4,7 @@ import { service } from "@ember/service";
 import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
-import { SongActions } from "#components/song-actions.gts";
-import { SongRow } from "#components/song-row.gts";
+import { PlayableSong } from "#components/playable-song.gts";
 
 import type AccountService from "#services/account.ts";
 import type RadioService from "#services/radio.ts";
@@ -44,21 +43,7 @@ export class UpNext extends Component {
         <ol class="list">
           {{#each this.upNext key="id" as |item|}}
             <li>
-              <SongRow @id={{item.id}} as |skipped|>
-                <span class="controls">
-                  {{#if skipped}}
-                    {{! Keeps the buttons in line with the rows that have Play. }}
-                    <span class="play"></span>
-                  {{else}}
-                    <Button
-                      class="play"
-                      @variant="bare"
-                      @onClick={{fn this.radio.playAt item.index}}
-                    >Play</Button>
-                  {{/if}}
-                  <SongActions @id={{item.id}} />
-                </span>
-              </SongRow>
+              <PlayableSong @id={{item.id}} @onPlay={{fn this.radio.playAt item.index}} />
             </li>
           {{/each}}
         </ol>
@@ -85,19 +70,9 @@ export class UpNext extends Component {
         list-style: none;
       }
 
-      .controls {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--gap-1);
-      }
-
-      .controls .play {
-        min-inline-size: 3.5rem;
-      }
-
       .empty {
         margin: 0 0 var(--gap-2);
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
     </style>
   </template>

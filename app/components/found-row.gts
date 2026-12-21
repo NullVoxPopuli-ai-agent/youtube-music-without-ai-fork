@@ -6,6 +6,7 @@ import { Button } from "nvp.ui/button";
 
 import { ArtistLink } from "#components/artist-link.gts";
 import { aiLabel } from "#utils/ammit.ts";
+import { artistNameOf } from "#utils/youtube.ts";
 
 import type BlocklistService from "#services/blocklist.ts";
 import type { Found } from "#utils/google.ts";
@@ -51,7 +52,7 @@ export class FoundRow extends Component<Signature> {
   get artistOfAlbum() {
     const { found } = this.args;
 
-    return { name: found.channel.replace(/\s+-\s+Topic$/i, ""), topicId: found.channelId };
+    return { name: artistNameOf(found.channel), topicId: found.channelId };
   }
 
   get blocked() {
@@ -158,7 +159,7 @@ export class FoundRow extends Component<Signature> {
 
       .sub {
         font-size: 0.875rem;
-        color: color-mix(in oklab, var(--color-text) 65%, transparent);
+        color: var(--color-muted-text);
       }
 
       .badge {
