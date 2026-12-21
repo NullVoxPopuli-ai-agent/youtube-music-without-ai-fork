@@ -87,6 +87,25 @@ export class Scrubber extends Component {
         font-variant-numeric: tabular-nums;
         color: color-mix(in oklab, var(--color-text) 65%, transparent);
       }
+
+      /**
+       * In a short Now playing tile, the times go beside the bar, not under it.
+       */
+      @container now-playing (height < 30rem) {
+        .scrubber {
+          grid-template-columns: auto minmax(0, 1fr) auto;
+          align-items: center;
+          gap: var(--gap-2);
+        }
+
+        .times {
+          display: contents;
+        }
+
+        .times > :first-child {
+          order: -1;
+        }
+      }
     </style>
   </template>
 }
