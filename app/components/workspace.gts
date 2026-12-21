@@ -136,8 +136,9 @@ const PaneTile: TOC<{
         {{/let}}
       </Tile>
     {{else if (eq @pane "now-playing")}}
-      {{! No title bar: the song is the title. A drag on the strip at the top moves the tile. }}
-      <Tile @title="Now playing" @decorations={{false}} data-pane={{@pane}}>
+      {{! No title bar: the song is the title. A drag on the strip at the top moves the tile.
+          The minimum fits the 200px video that YouTube requires, the song, and the buttons. }}
+      <Tile @title="Now playing" @decorations={{false}} @minHeight="360px" data-pane={{@pane}}>
         <NowPlaying />
       </Tile>
     {{else if (eq @pane "skipped")}}
