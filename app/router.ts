@@ -7,7 +7,9 @@ export default class Router extends EmbroiderRouter {
   rootURL = config.rootURL;
 }
 
-Router.map(function () {});
+Router.map(function () {
+  this.route("privacy");
+});
 
 /**
  * Route bundles (lazy-loaded route groups) have no nice API yet.

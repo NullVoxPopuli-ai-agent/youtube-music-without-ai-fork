@@ -101,6 +101,7 @@ The radio then plays that artist again. If you gave the song a thumbs down, Undo
 
 - The radio skips songs by itself, but it does not give a thumbs down by itself. Only you do that.
 - The skipped songs, the flags and the stats stay in this browser only. Another computer or phone does not see them.
+- The [privacy policy](https://music.nullvoxpopuli.com/privacy) says what the app keeps and what it sends to Google. The app asks you to accept it, and the YouTube Terms of Service, before it starts.
 - "Clear list" deletes the skipped songs and the stats.
 - The app has its own copy of the Ammit list. Each day, it gets a newer list if Ammit has one.
 - Search, the library, thumbs up and thumbs down work only after somebody sets up Google sign-in. See [CONTRIBUTING.md](CONTRIBUTING.md).

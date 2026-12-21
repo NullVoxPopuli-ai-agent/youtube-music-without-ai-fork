@@ -83,7 +83,7 @@ export class AccountButton extends Component {
         display: contents;
       }
 
-      @container (width < 82rem) {
+      @container (width < 87rem) {
         .sign-out {
           display: none;
         }
