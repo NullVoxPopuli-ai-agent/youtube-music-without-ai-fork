@@ -1,21 +1,41 @@
 import { module, test } from "qunit";
 
+import { ArtistIndex } from "#utils/ammit.ts";
 import { youTubeIdOf } from "#utils/youtube.ts";
-import { ArtistIndex, type ZoundhubArtist } from "#utils/zoundhub.ts";
-
-function artist(name: string, rating: number): ZoundhubArtist {
-  return { id: name, slug: name.toLowerCase(), name, rating };
-}
 
 const index = new ArtistIndex([
-  artist("The Velvet Sundown", 5),
-  artist("Modern Talking", 2),
-  artist("Breaking Rust", 3),
-  artist("Breaking Rust", 5),
+  ["UCvelvetsundown0000000000", "The Velvet Sundown", 0],
+  ["", "Modern Talking", 0],
+  ["UCnoname000000000000000000", "", 0],
+  ["UCjuliadem0000000000000000", "@JuliaDem", 1],
 ]);
 
-module("Unit | matching a video to the Zoundhub list", function () {
-  test("an automatic Topic channel matches its artist", function (assert) {
+module("Unit | matching a video to the Ammit list", function () {
+  test("a video from a listed channel matches, by channel id", function (assert) {
+    const artist = index.find({
+      author: "Someone Else - Topic",
+      title: "Dust on the Wind",
+      channelId: "UCvelvetsundown0000000000",
+    });
+
+    assert.deepEqual(artist, {
+      id: "UCvelvetsundown0000000000",
+      name: "The Velvet Sundown",
+      confidence: "confirmed",
+    });
+  });
+
+  test("an artist with no name on the list shows the name of the channel", function (assert) {
+    const artist = index.find({
+      author: "Nameless Beats - Topic",
+      title: "Lo-fi",
+      channelId: "UCnoname000000000000000000",
+    });
+
+    assert.strictEqual(artist?.name, "Nameless Beats");
+  });
+
+  test("an automatic Topic channel matches its artist by name", function (assert) {
     assert.strictEqual(
       index.find({ author: "The Velvet Sundown - Topic", title: "Dust on the Wind" })?.name,
       "The Velvet Sundown",
@@ -23,10 +43,11 @@ module("Unit | matching a video to the Zoundhub list", function () {
   });
 
   test("a VEVO channel matches, with no spaces in its name", function (assert) {
-    assert.strictEqual(
-      index.find({ author: "ModernTalkingVEVO", title: "Cheri Cheri Lady" })?.name,
-      "Modern Talking",
-    );
+    assert.deepEqual(index.find({ author: "ModernTalkingVEVO", title: "Cheri Cheri Lady" }), {
+      id: "name:moderntalking",
+      name: "Modern Talking",
+      confidence: "confirmed",
+    });
   });
 
   test("an upload titled 'Artist - Song' on another channel matches", function (assert) {
@@ -37,8 +58,16 @@ module("Unit | matching a video to the Zoundhub list", function () {
     );
   });
 
-  test("of two artists with one name, the higher rating counts", function (assert) {
-    assert.strictEqual(index.find({ author: "Breaking Rust", title: "Walk My Walk" })?.rating, 5);
+  test("an artist that a program picked matches by channel id only", function (assert) {
+    assert.strictEqual(
+      index.find({
+        author: "@JuliaDem",
+        title: "Song",
+        channelId: "UCjuliadem0000000000000000",
+      })?.confidence,
+      "heuristic",
+    );
+    assert.strictEqual(index.find({ author: "@JuliaDem", title: "Song" }), undefined);
   });
 
   test("other artists do not match", function (assert) {

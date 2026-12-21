@@ -42,14 +42,13 @@ jobs:
         with:
           node-version: 24
       - run: pnpm build
-      # Checks that the Pages Functions in functions/ compile, with no upload.
-      - run: pnpm wrangler pages functions build --outdir="$RUNNER_TEMP/functions"
 
-  # Runs only on a push to main, and only when every check above passed.
+  # Runs only on main, and only when every check above passed: after a push, or when
+  # update-list.yml starts this workflow after it pushes a new artist list.
   # Pull requests do not get the secrets, so this would fail there anyway.
   deploy:
     name: "Deploy: Production"
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [lint, test, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -92,7 +91,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           PROJECT_NAME: youtube-music-without-ai
-      # From the repository root, so that wrangler finds functions/.
       - run: |
           pnpm wrangler pages deploy ./dist \
             --project-name="$PROJECT_NAME" \

@@ -2,7 +2,7 @@
   "name": "radio-filter",
   "version": "0.0.0",
   "private": true,
-  "description": "A personal YouTube Music radio that skips and dislikes songs by artists on the Zoundhub AI list",
+  "description": "A personal YouTube Music radio that skips songs by artists on the Ammit AI list",
   "repository": "",
   "license": "MIT",
   "author": "",
@@ -34,7 +34,7 @@
     "test:ci": "testem ci --port 0",
     "test": "pnpm build:test && pnpm test:ci",
     "lint:types": "tsc --noEmit --runExternalCode",
-    "update:zoundhub": "node scripts/update-zoundhub.mjs"
+    "update:list": "node scripts/ammit-list.mjs"
   },
   "dependencies": {
     "@embroider/macros": "^1.21.4",

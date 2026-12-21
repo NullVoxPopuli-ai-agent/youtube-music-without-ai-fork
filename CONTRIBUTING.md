@@ -9,17 +9,17 @@ pnpm start
 
 Open the URL that Vite prints.
 
-## The Zoundhub list
+## The Ammit list
 
-The app has a copy of the list in [`app/data/zoundhub-artists.json`](app/data/zoundhub-artists.json), with only the fields that it reads. To get the newest list into the repository:
+The app skips artists on the [Ammit](https://github.com/CappyT/ammit) list. Ammit merges lists that people keep, such as Soul Over AI and AiSList, with lists that a program makes, such as the mankidev crawler and the top Zoundhub rating.
+
+[`scripts/ammit-list.mjs`](scripts/ammit-list.mjs) downloads the list into [`app/data/ammit-artists.json`](app/data/ammit-artists.json), with only the fields that the app reads. The file is in git. The same list gives the same file, so the name of the file in the build changes only when the list changes, and browsers keep their copy until then.
+
+Each day, the [Update the artist list](.github/workflows/update-list.yml) workflow runs the script. If the file changed, it pushes the file to `main` and starts CI, which deploys. To get the newest list by hand:
 
 ```sh
-pnpm update:zoundhub
+pnpm update:list
 ```
-
-When the app starts, it loads that copy first. Then it asks zoundhub.com for the list (`/zoundhub/data/artists-all.json`). If the ETag is the same, or the newest change in the list is not newer, the app keeps its copy. Otherwise it uses the new list. The browser keeps the last download and asks again only with its ETag, so an unchanged list is not downloaded again.
-
-zoundhub.com does not allow calls from other sites, so the update check goes through the Vite server (`/zoundhub`) in `pnpm start` and `pnpm preview`. On a static host, proxy `/zoundhub/*` to `https://zoundhub.com/*`. Without the proxy, the app works with its copy of the list, and the Block list tile says that the check did not work.
 
 ## Check your work
 
@@ -63,7 +63,7 @@ Search and the library also use the YouTube Data API, with the same sign-in:
 
 CI (`.github/workflows/ci.yml`) runs lint, the tests and the build on each pull request and each push to `main`. On a push to `main`, after all three pass, it deploys to the Cloudflare Pages project `youtube-music-without-ai`: https://music.nullvoxpopuli.com (also at https://youtube-music-without-ai.pages.dev)
 
-Pages serves `dist`, and sends `index.html` for a URL with no file. One Pages Function, [`functions/zoundhub/data/artists-all.json.ts`](functions/zoundhub/data/artists-all.json.ts), passes the Zoundhub list through, so the Zoundhub update check works in production too. Only that path runs code: static files cost nothing.
+Pages serves `dist`, and sends `index.html` for a URL with no file. No code runs on Cloudflare.
 
 Set these once, in the GitHub settings of the repository, under "Secrets and variables", then "Actions":
 
@@ -103,8 +103,9 @@ The app keeps its own queue, and gives the visible player one song at a time (`l
 
 - The player is the YouTube IFrame embed, with a YouTube mix (`list=RDAMVM<id>`) of the song that you start from. At the end of a mix, a new mix starts from the last song that played.
 - Each song in the mix is looked up with YouTube's oEmbed endpoint for its title and channel.
-- The channel name (without " - Topic" or "VEVO") or the part of the title before " - " must equal an artist name on the list. Case and spaces do not count.
-- The default skips artists that Zoundhub rates 4 or 5, which Zoundhub calls "AI flagged". The setting is in the URL (`?minRating=3`).
+- A song matches when its channel id is on the list. oEmbed gives the channel id of a " - Topic" channel, which most AI artists have.
+- Without a channel id match, the channel name (without " - Topic" or "VEVO") or the part of the title before " - " must equal an artist name on the list. Case and spaces do not count. Only the artists that people listed match by name. Ammit does the same: the names of the artists that a program picked are often handles, which can belong to anyone.
+- The default skips all artists on the list. To skip only the artists that people listed, set `?confirmedOnly=1`. The Settings tile changes it.
 - The radio also skips songs that the user gave a thumbs down. This browser keeps those ratings, so the radio skips them after a reload too.
 - A "suspected AI" flag changes nothing in the radio. It is a note in the lists.
 - Undo stops the skips for that artist, and takes back a thumbs down of that song.

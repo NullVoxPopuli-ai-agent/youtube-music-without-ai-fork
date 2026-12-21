@@ -21,8 +21,8 @@ package-lock.json
 # ember-try
 /.node_modules.ember-try/
 
-# Written by scripts/update-zoundhub.mjs, one artist per line
-/app/data/zoundhub-artists.json
+# Written by scripts/ammit-list.mjs, one artist per line
+/app/data/ammit-artists.json
 
 # wrangler dev state
 /.wrangler/

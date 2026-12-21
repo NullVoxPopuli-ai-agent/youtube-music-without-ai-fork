@@ -4,7 +4,7 @@ import { service } from "@ember/service";
 import { Badge } from "nvp.ui/badge";
 
 import { ArtistLink } from "#components/artist-link.gts";
-import { aiLabel } from "#utils/zoundhub.ts";
+import { aiLabel } from "#utils/ammit.ts";
 
 import type FlagsService from "#services/flags.ts";
 import type RadioService from "#services/radio.ts";
@@ -112,12 +112,12 @@ export class SongRow extends Component<Signature> {
           {{#if this.blocked}}
             <Badge @variant="danger" data-test-blocked>
               Skip:
-              {{aiLabel this.artist.rating}}
+              {{aiLabel this.artist.confidence}}
             </Badge>
           {{else if this.disliked}}
             <Badge @variant="danger" data-test-disliked>Skip: you gave a thumbs down</Badge>
           {{else if this.artist}}
-            <Badge data-test-listed>{{aiLabel this.artist.rating}}</Badge>
+            <Badge data-test-listed>{{aiLabel this.artist.confidence}}</Badge>
           {{/if}}
           {{#if this.flagged}}
             <Badge @variant="secondary" data-test-flagged>Suspected AI</Badge>

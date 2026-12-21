@@ -6,7 +6,7 @@ import { ArtistLink } from "#components/artist-link.gts";
 
 import type RatingsService from "#services/ratings.ts";
 import type SkipsService from "#services/skips.ts";
-import type { ZoundhubArtist } from "#utils/zoundhub.ts";
+import type { ListedArtist } from "#utils/ammit.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const TOP_ARTISTS = 5;
@@ -32,7 +32,7 @@ export class Stats extends Component {
   @cached
   get stats() {
     const now = Date.now();
-    const byArtist = new Map<string, { artist: ZoundhubArtist; songs: number }>();
+    const byArtist = new Map<string, { artist: ListedArtist; songs: number }>();
     let skipped = 0;
     let disliked = 0;
     let undone = 0;
@@ -93,12 +93,6 @@ export class Stats extends Component {
           {{#each this.stats.topArtists as |top|}}
             <li>
               <ArtistLink @artist={{hash name=top.artist.name}} />
-              <a
-                class="zoundhub"
-                href="https://zoundhub.com/artist/{{top.artist.slug}}"
-                target="_blank"
-                rel="noopener noreferrer"
-              >on Zoundhub</a>
               <span class="muted">{{count top.songs}}</span>
             </li>
           {{/each}}
