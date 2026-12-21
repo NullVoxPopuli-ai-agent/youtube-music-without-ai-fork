@@ -1,7 +1,6 @@
 /**
  * Reads the video ids of a YouTube list with hidden players that never play.
- * The Data API cannot read a mix, and the visible player must keep playing. Albums and playlists
- * come here only when the app has no API key and no sign-in.
+ * The Data API cannot read a mix, and the visible player must keep playing.
  *
  * Each read gets its own player, which goes away when it has the songs, so the answer of one
  * read can never be taken for the answer of another.

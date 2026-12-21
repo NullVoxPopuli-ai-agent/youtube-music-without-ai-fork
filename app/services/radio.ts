@@ -3,7 +3,7 @@ import { trackedMap, trackedSet } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 import { waitForPromise } from "@ember/test-waiters";
 
-import { isMix, SignInRequired, type Video } from "#utils/google.ts";
+import { isMix, type Video } from "#utils/google.ts";
 import { ListReader } from "#utils/list-reader.ts";
 import { PARAMS } from "#utils/params.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
@@ -51,9 +51,9 @@ const LOOKUPS_AT_ONCE = 4;
  * The radio: YouTube's embedded player, minus the songs that the block list has.
  *
  * The radio keeps its own queue and gives the player one song at a time.
- * Albums, playlists and song details come from the YouTube Data API, with the app's key or the
- * sign-in. The Data API cannot read mixes, so a hidden second player reads those (`ListReader`).
- * Without a key or a sign-in, the hidden player reads every list, and oEmbed gives the details.
+ * Albums, playlists and song details come from the YouTube Data API, with the sign-in token.
+ * An album or a playlist waits for a sign-in. Song details come from oEmbed without a token.
+ * The Data API cannot read mixes, so a hidden second player reads those (`ListReader`).
  *
  * - Before a song plays, the radio looks up its artist. A blocked song goes to the skip history,
  *   and the radio moves on. A song that the user disliked is skipped too.
@@ -190,7 +190,7 @@ export default class RadioService extends Service {
    * Looks up songs that a tile lists, after the songs of the queue. For a click or a loaded list.
    */
   describe(ids: readonly string[]) {
-    if (this.account.reader) {
+    if (this.account.liveToken) {
       for (const id of ids) void this.#lookupSong(id);
 
       return;
@@ -457,19 +457,13 @@ export default class RadioService extends Service {
    * The songs of a list. An album or a playlist comes from the Data API, with its song details.
    */
   async readList(list: string): Promise<string[]> {
-    if (!isMix(list) && this.account.reader) {
-      try {
-        const songs = await this.account.playlistSongs(list);
+    if (isMix(list)) return this.mixReader.read(list);
 
-        this.know(songs);
+    const songs = await this.account.playlistSongs(list);
 
-        return songs.map((song) => song.id);
-      } catch (error) {
-        if (!(error instanceof SignInRequired)) throw error;
-      }
-    }
+    this.know(songs);
 
-    return this.mixReader.read(list);
+    return songs.map((song) => song.id);
   }
 
   /**
@@ -635,7 +629,7 @@ export default class RadioService extends Service {
    * and the page does not take 50 answers at once.
    */
   #lookUp(ids: readonly string[]) {
-    if (this.account.reader) {
+    if (this.account.liveToken) {
       this.describe(ids);
 
       return;
@@ -681,7 +675,7 @@ export default class RadioService extends Service {
   }
 
   /**
-   * One video from the Data API, 50 to a call, or from oEmbed without a key or a sign-in.
+   * One video from the Data API, 50 to a call, or from oEmbed without a sign-in.
    * oEmbed does not give the shape.
    */
   async #videoOf(id: string): Promise<Video | undefined> {
@@ -691,7 +685,7 @@ export default class RadioService extends Service {
       const fromOEmbed = () =>
         songOf(id).then((song) => (song ? { song, aspect: undefined } : undefined));
 
-      lookup = this.account.reader ? this.#videos.get(id).catch(fromOEmbed) : fromOEmbed();
+      lookup = this.account.liveToken ? this.#videos.get(id).catch(fromOEmbed) : fromOEmbed();
       this.#lookups.set(id, lookup);
     }
 

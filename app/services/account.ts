@@ -17,7 +17,6 @@ import {
   playlistSongs,
   rateVideo,
   type Rating,
-  type Reader,
   search,
   searchAlbums,
   type SearchKind,
@@ -30,11 +29,19 @@ import {
   type VideoDetails,
   videoDetails,
   videosById,
-  YOUTUBE_API_KEY,
   YOUTUBE_SCOPE,
 } from "#utils/google.ts";
+import { readSession, writeSession } from "#utils/storage.ts";
 
+import type Owner from "@ember/owner";
 import type { Song } from "#utils/youtube.ts";
+
+const TOKEN_KEY = "radio-filter/token";
+
+interface SavedToken {
+  token: string;
+  expiresAt: number;
+}
 
 /**
  * Google gives tokens for an hour. Its answer says how long, and this is for an answer without it.
@@ -45,13 +52,21 @@ const EARLY_SECONDS = 60;
 /**
  * The Google account that dislikes go to.
  *
- * The token lives in memory only, for about an hour. Playing and skipping need no token.
- * After the hour, the next click that needs YouTube gets a new token first. Google skips
- * the consent screen for an account that already agreed, so its window opens and closes.
+ * The token lasts about an hour, and stays in `sessionStorage` for that time, so a reload in the
+ * same tab keeps it. After the hour, the next click that needs YouTube gets a new token first.
+ * Google skips the consent screen for an account that already agreed, so its window opens and
+ * closes. A read with no click, such as a list after a reload, waits until the user signs in.
  */
 export default class AccountService extends Service {
   @tracked token: string | undefined;
   @tracked signingIn: Promise<void> | undefined;
+
+  /**
+   * A read waits for a sign-in, because the browser opens Google's window only from a click.
+   */
+  @tracked waitingForSignIn = false;
+
+  #waiters: (() => void)[] = [];
 
   /**
    * When the token stops working, a minute early, so that no call runs with an old token.
@@ -69,14 +84,18 @@ export default class AccountService extends Service {
   }
 
   /**
-   * Who reads public data from the Data API: the app's key, or else the sign-in.
-   * The key comes first, because it does not run out after an hour.
+   * A token that still works now. The expiry timer can run late in a background tab.
    */
-  get reader(): Reader | undefined {
-    if (YOUTUBE_API_KEY) return { key: YOUTUBE_API_KEY };
-    if (this.token && Date.now() < this.#expiresAt) return { token: this.token };
+  get liveToken(): string | undefined {
+    return this.token && Date.now() < this.#expiresAt ? this.token : undefined;
+  }
 
-    return undefined;
+  constructor(owner: Owner) {
+    super(owner);
+
+    const saved = readSession<SavedToken>(TOKEN_KEY);
+
+    if (saved && saved.expiresAt > Date.now()) this.#keep(saved.token, saved.expiresAt);
   }
 
   /**
@@ -108,7 +127,11 @@ export default class AccountService extends Service {
             return;
           }
 
-          this.#keep(response.access_token, response.expires_in ?? DEFAULT_LIFETIME_SECONDS);
+          const lifetime = (response.expires_in ?? DEFAULT_LIFETIME_SECONDS) - EARLY_SECONDS;
+          const expiresAt = Date.now() + Math.max(0, lifetime) * 1000;
+
+          this.#keep(response.access_token, expiresAt);
+          writeSession(TOKEN_KEY, { token: response.access_token, expiresAt });
           resolve();
         },
         error_callback: (error) =>
@@ -119,13 +142,29 @@ export default class AccountService extends Service {
     });
   }
 
-  #keep(token: string, lifetimeSeconds: number) {
-    const lifetime = Math.max(0, lifetimeSeconds - EARLY_SECONDS) * 1000;
+  /**
+   * Google refused the token, so it is old.
+   */
+  #drop() {
+    this.token = undefined;
+    writeSession(TOKEN_KEY, undefined);
+  }
 
+  /**
+   * `expiresAt` is a minute early, so that no call runs with an old token.
+   */
+  #keep(token: string, expiresAt: number) {
     clearTimeout(this.#expiry);
     this.token = token;
-    this.#expiresAt = Date.now() + lifetime;
-    this.#expiry = setTimeout(() => (this.token = undefined), lifetime);
+    this.#expiresAt = expiresAt;
+    this.#expiry = setTimeout(() => (this.token = undefined), expiresAt - Date.now());
+
+    const waiters = this.#waiters;
+
+    this.#waiters = [];
+    this.waitingForSignIn = false;
+
+    for (const resolve of waiters) resolve();
   }
 
   willDestroy() {
@@ -138,6 +177,7 @@ export default class AccountService extends Service {
 
     clearTimeout(this.#expiry);
     this.token = undefined;
+    writeSession(TOKEN_KEY, undefined);
 
     if (token) void loadGoogleIdentity().then((google) => google.accounts.oauth2.revoke(token));
   };
@@ -147,7 +187,7 @@ export default class AccountService extends Service {
    * and the browser allows that window only during a click.
    */
   async ensureSignedIn() {
-    if (this.signedIn && Date.now() < this.#expiresAt) return;
+    if (this.liveToken) return;
 
     this.signIn();
     await this.signingIn;
@@ -209,38 +249,63 @@ export default class AccountService extends Service {
     return this.#withToken((token) => getRating(token, id));
   }
 
+  /**
+   * Waits for a sign-in when there is no token: from a click, Google's window opens now.
+   * Without a click, the read waits until the user clicks "Sign in".
+   */
   async playlistSongs(list: string): Promise<Song[]> {
-    return this.#withReader((reader) => playlistSongs(reader, list));
-  }
+    for (let attempt = 0; ; attempt++) {
+      const token = await this.#tokenOrWait();
 
-  async videos(ids: string[]): Promise<Video[]> {
-    return this.#withReader((reader) => videosById(reader, ids));
-  }
+      try {
+        return await playlistSongs(token, list);
+      } catch (error) {
+        if (!(error instanceof SignInRequired) || attempt > 0) throw error;
 
-  async #withReader<T>(call: (reader: Reader) => Promise<T>): Promise<T> {
-    const reader = this.reader;
-
-    if (!reader) throw new SignInRequired("Sign in to read lists from YouTube.");
-
-    try {
-      return await call(reader);
-    } catch (error) {
-      if (error instanceof SignInRequired && "token" in reader) this.token = undefined;
-
-      throw error;
+        this.#drop();
+      }
     }
+  }
+
+  /**
+   * Song details never wait: without a token, the radio asks oEmbed.
+   */
+  async videos(ids: string[]): Promise<Video[]> {
+    return this.#withToken((token) => videosById(token, ids));
+  }
+
+  async #tokenOrWait(): Promise<string> {
+    const token = this.liveToken;
+
+    if (token) return token;
+    if (!this.configured) throw new Error("Google sign-in is not set up for this app yet.");
+
+    if (navigator.userActivation?.isActive) {
+      await this.ensureSignedIn();
+    } else {
+      this.waitingForSignIn = true;
+      await new Promise<void>((resolve) => this.#waiters.push(resolve));
+    }
+
+    const signedIn = this.liveToken;
+
+    if (!signedIn) throw new SignInRequired("Sign in to load the songs.");
+
+    return signedIn;
   }
 
   /**
    * A token that Google refused is old, so the next call asks the user to sign in again.
    */
   async #withToken<T>(call: (token: string) => Promise<T>): Promise<T> {
-    if (!this.token) throw new SignInRequired("Sign in to rate songs on YouTube.");
+    const token = this.liveToken;
+
+    if (!token) throw new SignInRequired("Sign in to rate songs on YouTube.");
 
     try {
-      return await call(this.token);
+      return await call(token);
     } catch (error) {
-      if (error instanceof SignInRequired) this.token = undefined;
+      if (error instanceof SignInRequired) this.#drop();
 
       throw error;
     }

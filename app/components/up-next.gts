@@ -6,12 +6,14 @@ import { Button } from "nvp.ui/button";
 import { SongActions } from "#components/song-actions.gts";
 import { SongRow } from "#components/song-row.gts";
 
+import type AccountService from "#services/account.ts";
 import type RadioService from "#services/radio.ts";
 
 /**
  * The rest of the mix, after the song that plays.
  */
 export class UpNext extends Component {
+  @service declare account: AccountService;
   @service declare radio: RadioService;
 
   /**
@@ -47,6 +49,11 @@ export class UpNext extends Component {
             </li>
           {{/each}}
         </ol>
+      {{else if this.account.waitingForSignIn}}
+        <p class="empty" data-test-sign-in-to-load>
+          YouTube gives the songs of albums and playlists only after you sign in.
+        </p>
+        <Button @variant="primary" @onClick={{this.account.signIn}}>Sign in</Button>
       {{else}}
         <p class="empty">Songs that play next show here.</p>
       {{/if}}
@@ -74,7 +81,7 @@ export class UpNext extends Component {
       }
 
       .empty {
-        margin: 0;
+        margin: 0 0 var(--gap-2);
         color: color-mix(in oklab, var(--color-text) 65%, transparent);
       }
     </style>

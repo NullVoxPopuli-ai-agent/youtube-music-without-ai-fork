@@ -46,8 +46,6 @@ The thumbs up and thumbs down buttons need an OAuth client of your own. The radi
 
 7. Restart `pnpm start`, then click "Sign in".
 
-For the public reads (albums, playlists, song details) without a sign-in, make an API key too, in "Credentials", "API key". Restrict it to "Websites" with the same addresses, and to "YouTube Data API v3". Put it in `.env.local` as `VITE_YOUTUBE_API_KEY`. Without the key, these reads use the sign-in, and before a sign-in the hidden player and oEmbed.
-
 The client ID is not a secret. It goes into the build.
 
 Each like or dislike costs 50 of the 10,000 quota units that the project gets each day, so about 200 a day. Reading the rating of the song that plays costs 1 unit. "Add to playlist…" reads the playlists of the account once for each sign-in (1 unit), and each song that it adds costs 50 units. The YouTube Data API cannot save a song to the YouTube Music library, so that menu item is not available.
@@ -74,7 +72,6 @@ Set these once, in the GitHub settings of the repository, under "Secrets and var
 | `CLOUDFLARE_API_TOKEN`   | Secret | A Cloudflare API token with the permission Account → Cloudflare Pages → Edit                                       |
 | `CLOUDFLARE_ACCOUNT_ID`  | Secret | The id in the dashboard URL: `dash.cloudflare.com/<account id>/…`                                                  |
 | `GOOGLE_OAUTH_CLIENT_ID` | Secret | The OAuth client ID. The build gives it to Vite as `VITE_GOOGLE_CLIENT_ID`, and it ends up in the built JavaScript |
-| `YOUTUBE_API_KEY`        | Secret | The browser API key. The build gives it to Vite as `VITE_YOUTUBE_API_KEY`, and it ends up in the built JavaScript  |
 
 To try the Pages build on your computer: `pnpm build && pnpm wrangler pages dev dist`, then open `http://localhost:8788`. The YouTube player does not play on `127.0.0.1`.
 
@@ -82,10 +79,11 @@ To try the Pages build on your computer: `pnpm build && pnpm wrangler pages dev 
 
 The app keeps its own queue, and gives the visible player one song at a time (`loadVideoById`).
 
-- Albums and playlists come from the Data API (`playlistItems.list`, 1 unit for each 50 songs), with their song details.
+- Albums and playlists come from the Data API (`playlistItems.list`, 1 unit for each 50 songs), with their song details. The app has no API key, because a key in the browser is public. So these reads use the sign-in token. Without a token, a click opens Google's window. A read with no click, such as a list after a reload, waits, and Up next shows "Sign in".
+- The token stays in `sessionStorage` until it runs out, about an hour, so a reload in the same tab keeps the sign-in.
 - Song details and the shape of each video come from `videos.list` (`snippet,player`), 50 songs to a call of 1 unit. The shape is `player.embedWidth` divided by `player.embedHeight`.
 - The Data API cannot read mixes (`RD…`). A second, hidden player (`app/utils/list-reader.ts`) reads those, and never plays.
-- Without an API key and without a sign-in, the hidden player reads every list, and oEmbed gives the song details, with no shape.
+- Without a sign-in, oEmbed gives the song details, with no shape.
 
 - A radio from a song plays that song first, then YouTube's mix for it (`RDAMVM<id>`). YouTube's mix of a song does not start with that song.
 - Before a song loads, the radio looks up its title and channel with oEmbed, and skips it if the artist is blocked. A row of blocked songs goes by without any of them loading.
@@ -121,7 +119,7 @@ The app keeps its own queue, and gives the visible player one song at a time (`l
 - On a wide screen, the tiles are an nvp.ui `TileTree`. The layout is saved under `radio-filter/layout-5`. A tile that opens splits the tile that last had the focus, as in the nvp.ui demos.
 - Now playing always shows. Home and Up next show on the first visit. The header shows and hides every other tile, and a search opens the Search tile.
 - On a narrow screen, the tiles stack in one column.
-- The player box takes the shape of the video, so a vertical video gets a tall box, up to 60% of the screen height. The shape comes from `videos.list` (`player.embedWidth` and `player.embedHeight`), because the IFrame API and oEmbed do not give it. Without an API key or a sign-in, a song version gets a square box, because its video is its square cover, and anything else gets 16:9.
+- The player box takes the shape of the video, so a vertical video gets a tall box, up to 60% of the screen height. The shape comes from `videos.list` (`player.embedWidth` and `player.embedHeight`), because the IFrame API and oEmbed do not give it. Without a sign-in, a song version gets a square box, because its video is its square cover, and anything else gets 16:9.
 - The tiles move their content in the page, and an iframe that moves loads again. So the YouTube player is outside the tiles, and CSS anchor positioning puts it over the screen of the Now playing tile (`anchor-name: --radio-screen`).
 
 ## Screenshots
