@@ -155,6 +155,9 @@ export class SongMenu extends Component<Signature> {
             Go to artist
           </items.Item>
         {{/if}}
+        <items.Item @onSelect={{fn this.browse.openCredits @id}} data-test-song-credits>
+          Song credits
+        </items.Item>
         <items.Separator />
         <div class="group" role="presentation">On YouTube Music</div>
         <items.LinkItem

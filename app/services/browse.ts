@@ -2,9 +2,11 @@ import { tracked } from "@glimmer/tracking";
 import { trackedArray } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 
+import { creditsOfDescription, type DescribedCredits } from "#utils/credits.ts";
 import { albumOfDescription, type Found, songFromFound, uploadsOf } from "#utils/google.ts";
+import { findRecording, type RecordingCredits, recordingCredits } from "#utils/musicbrainz.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
-import { artistNameOf, isTopicChannel, type Song } from "#utils/youtube.ts";
+import { artistNameOf, isTopicChannel, type Song, songTitleOf } from "#utils/youtube.ts";
 
 import type AccountService from "#services/account.ts";
 import type RadioService from "#services/radio.ts";
@@ -60,9 +62,23 @@ interface AlbumSaved {
   songs: Song[];
 }
 
+export interface CreditsRef {
+  id: string;
+  /**
+   * The song's title when the tile opened, for the title bar after a reload.
+   */
+  title?: string;
+}
+
+interface CreditsSaved {
+  youtube?: DescribedCredits;
+  musicBrainz?: RecordingCredits;
+}
+
 type StoredPage =
   | { kind: "artist"; ref: ArtistRef; saved?: ArtistSaved }
-  | { kind: "album"; ref: AlbumRef; saved?: AlbumSaved };
+  | { kind: "album"; ref: AlbumRef; saved?: AlbumSaved }
+  | { kind: "credits"; ref: CreditsRef; saved?: CreditsSaved };
 
 function idsOf(songs: readonly Song[]) {
   return songs.map((song) => song.id);
@@ -217,7 +233,92 @@ export class AlbumPage {
   }
 }
 
-export type BrowsePage = ArtistPage | AlbumPage;
+/**
+ * A Song credits tile: the credits in the description of the song version on YouTube,
+ * with the people and roles that MusicBrainz adds. They load from a click, and stay after a reload.
+ */
+export class CreditsPage {
+  readonly kind = "credits";
+  readonly key: string;
+  readonly ref: CreditsRef;
+  #browse: BrowseService;
+
+  /**
+   * `undefined` in the promise: the song has no credits there.
+   */
+  @tracked youtube: Promise<DescribedCredits | undefined> | undefined;
+  @tracked musicBrainz: Promise<RecordingCredits | undefined> | undefined;
+
+  saved: CreditsSaved | undefined;
+
+  constructor(browse: BrowseService, ref: CreditsRef, saved?: CreditsSaved) {
+    this.#browse = browse;
+    this.ref = ref;
+    this.key = CreditsPage.keyOf(ref);
+
+    if (saved) {
+      this.saved = saved;
+      this.youtube = Promise.resolve(saved.youtube);
+      this.musicBrainz = Promise.resolve(saved.musicBrainz);
+    }
+  }
+
+  static keyOf(ref: CreditsRef) {
+    return `credits:${ref.id}`;
+  }
+
+  get title() {
+    const title = this.#browse.radio.songs.get(this.ref.id)?.title ?? this.ref.title;
+
+    return title ? `Credits: ${title}` : "Song credits";
+  }
+
+  get loaded() {
+    return this.youtube !== undefined;
+  }
+
+  load = () => {
+    const browse = this.#browse;
+    const youtube = browse.youTubeCreditsOf(this.ref.id);
+    /**
+     * The song version names the song and its album exactly, so MusicBrainz waits for it.
+     */
+    const musicBrainz = youtube
+      .catch(() => undefined)
+      .then((described) => browse.musicBrainzCreditsOf(this.ref.id, described));
+
+    this.youtube = youtube;
+    this.musicBrainz = musicBrainz;
+    void this.#keep(youtube, musicBrainz);
+  };
+
+  async #keep(
+    youtube: Promise<DescribedCredits | undefined>,
+    musicBrainz: Promise<RecordingCredits | undefined>,
+  ) {
+    const [fromYouTube, fromMusicBrainz] = await Promise.allSettled([youtube, musicBrainz]);
+
+    this.saved = {
+      youtube: fromYouTube.status === "fulfilled" ? fromYouTube.value : this.saved?.youtube,
+      musicBrainz:
+        fromMusicBrainz.status === "fulfilled" ? fromMusicBrainz.value : this.saved?.musicBrainz,
+    };
+    this.#browse.save();
+  }
+}
+
+export type BrowsePage = ArtistPage | AlbumPage | CreditsPage;
+
+function pageOf(browse: BrowseService, page: StoredPage): BrowsePage {
+  switch (page.kind) {
+    case "artist":
+      return new ArtistPage(browse, page.ref, page.saved);
+    case "album":
+      return new AlbumPage(browse, page.ref, page.saved);
+    case "credits":
+      return new CreditsPage(browse, page.ref, page.saved);
+  }
+}
 
 /**
  * The Artist and Album tiles, one per artist and per album, and how a song leads to its artist
@@ -229,15 +330,11 @@ export default class BrowseService extends Service {
   @service declare versions: VersionsService;
 
   /**
-   * The open Artist and Album tiles, in the order that they opened, which is also their order
-   * in the saved layout. A reload keeps them with the songs that they showed.
+   * The open Artist, Album, and Song credits tiles, in the order that they opened, which is also
+   * their order in the saved layout. A reload keeps them with what they showed.
    */
   pages = trackedArray<BrowsePage>(
-    (readStored<StoredPage[]>(PAGES_KEY) ?? []).map((page) =>
-      page.kind === "artist"
-        ? new ArtistPage(this, page.ref, page.saved)
-        : new AlbumPage(this, page.ref, page.saved),
-    ),
+    (readStored<StoredPage[]>(PAGES_KEY) ?? []).map((page) => pageOf(this, page)),
   );
 
   /**
@@ -256,6 +353,15 @@ export default class BrowseService extends Service {
 
   openAlbum = (album: AlbumRef) => {
     this.#open(this.#find(AlbumPage.keyOf(album)) ?? new AlbumPage(this, album));
+  };
+
+  /**
+   * Call it from a click: YouTube's credits can open Google's sign-in window.
+   */
+  openCredits = (id: string) => {
+    const ref = { id, title: this.radio.songs.get(id)?.title };
+
+    this.#open(this.#find(CreditsPage.keyOf(ref)) ?? new CreditsPage(this, ref));
   };
 
   close = (page: BrowsePage) => {
@@ -399,6 +505,48 @@ export default class BrowseService extends Service {
     if (!album) throw new Error(`YouTube did not find the album "${title}".`);
 
     return { list: album.id, title: album.title, artist };
+  }
+
+  /**
+   * The credits that YouTube gives a song version in its description. A music video goes through
+   * its song version first, which can cost a search (100 units). The description costs 1 unit.
+   */
+  async youTubeCreditsOf(id: string): Promise<DescribedCredits | undefined> {
+    if (!this.account.configured) {
+      throw new Error(
+        "YouTube's credits need Google sign-in, which is not set up for this app yet.",
+      );
+    }
+
+    await this.account.ensureSignedIn();
+
+    const song = await this.radio.lookupSong(id);
+    const songId = song ? await this.versions.songVersionOf(song) : undefined;
+
+    if (!songId)
+      throw new Error("YouTube has no song version of this video, so it has no credits.");
+
+    const details = await this.account.videoDetails(songId);
+
+    return details ? creditsOfDescription(details.description) : undefined;
+  }
+
+  /**
+   * The recording on MusicBrainz, by the title and artist of the song version, or else of the video.
+   */
+  async musicBrainzCreditsOf(
+    id: string,
+    described: DescribedCredits | undefined,
+  ): Promise<RecordingCredits | undefined> {
+    const song = await this.radio.lookupSong(id);
+    const title = described?.title ?? (song ? songTitleOf(song) : undefined);
+    const artist = described?.artists[0] ?? (song ? artistNameOf(song.author) : undefined);
+
+    if (!title || !artist) return undefined;
+
+    const recording = await findRecording(title, artist, described?.album);
+
+    return recording ? recordingCredits(recording) : undefined;
   }
 
   /**
