@@ -1,4 +1,4 @@
-import { click, render } from "@ember/test-helpers";
+import { click, render, settled } from "@ember/test-helpers";
 import { module, test } from "qunit";
 import { setupRenderingTest } from "ember-qunit";
 
@@ -29,6 +29,7 @@ const SONGS: Song[] = [
 function playerFor(assert: Assert): YT.Player {
   return {
     loadVideoById: (id: string) => assert.step(`load ${id}`),
+    cueVideoById: (id: string) => assert.step(`cue ${id}`),
     stopVideo: () => assert.step("stop"),
     getCurrentTime: () => 0,
     seekTo: (seconds: number) => assert.step(`seek ${seconds}`),
@@ -152,6 +153,27 @@ module("Rendering | radio queue", function (hooks) {
     await click("[aria-label='Skip']");
 
     assert.verifySteps(["load vvvvvvvvvvv"]);
+  });
+
+  test("after a page load, the song in the URL waits for Play", async function (assert) {
+    const radio = this.owner.lookup("service:radio") as RadioService;
+
+    radio.know(SONGS);
+    radio.songsOnly = false;
+    radio.mixReader = {
+      read: () => Promise.resolve(["ccccccccccc"]),
+    } as unknown as RadioService["mixReader"];
+    radio.urlState.replace({ v: "aaaaaaaaaaa" });
+
+    await render(<template><NowPlaying /></template>);
+    radio.attach(playerFor(assert));
+    await settled();
+
+    assert.verifySteps(["cue aaaaaaaaaaa"]);
+
+    await click("[aria-label='Skip']");
+
+    assert.verifySteps(["load ccccccccccc"]);
   });
 
   test("with autoplay off, the music stops at the end of the queue", async function (assert) {
