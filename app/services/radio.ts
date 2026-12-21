@@ -124,6 +124,11 @@ export default class RadioService extends Service {
    * Where a song was before a reload.
    */
   #resume: Progress | undefined;
+
+  /**
+   * After a page load, the first song waits for Play: a reload must not start music.
+   */
+  #cueFirst = false;
   #clock: ReturnType<typeof setInterval> | undefined;
 
   /**
@@ -202,6 +207,7 @@ export default class RadioService extends Service {
    * Starts a radio from a song: that song now, then YouTube's mix for it.
    */
   start = (id: string) => {
+    this.#cueFirst = false;
     this.urlState.update({ [PARAMS.seed]: id, [PARAMS.list]: null });
     void waitForPromise(this.#startPreferringSong(id, ++this.#step));
   };
@@ -210,6 +216,7 @@ export default class RadioService extends Service {
    * Plays a playlist or an album from the start.
    */
   playList = (list: string) => {
+    this.#cueFirst = false;
     this.urlState.update({ [PARAMS.list]: list, [PARAMS.seed]: null });
     this.#startList(list);
   };
@@ -225,6 +232,7 @@ export default class RadioService extends Service {
   };
 
   skip = () => {
+    this.#cueFirst = false;
     this.#advance(this.index + 1);
   };
 
@@ -270,6 +278,7 @@ export default class RadioService extends Service {
   };
 
   playAt = (index: number) => {
+    this.#cueFirst = false;
     this.#step++;
     this.#play(index);
   };
@@ -319,10 +328,11 @@ export default class RadioService extends Service {
   }
 
   /**
-   * The player is ready: it plays what the URL says.
+   * The player is ready: it shows what the URL says, and waits for Play.
    */
   attach(player: YT.Player) {
     this.player = player;
+    this.#cueFirst = true;
 
     const { list, seed } = this;
     const progress = readStored<Progress>(PROGRESS_KEY);
@@ -549,7 +559,13 @@ export default class RadioService extends Service {
     const resume = this.#resume?.id === id ? this.#resume.time : 0;
 
     this.#resume = undefined;
-    this.player.loadVideoById(id, resume);
+
+    if (this.#cueFirst) {
+      this.#cueFirst = false;
+      this.player.cueVideoById(id, resume);
+    } else {
+      this.player.loadVideoById(id, resume);
+    }
 
     /**
      * The URL names the song that plays, so a reload stays on it.
