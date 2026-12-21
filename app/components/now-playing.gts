@@ -56,7 +56,9 @@ export class NowPlaying extends Component {
   }
 
   get noVersions() {
-    return this.account.configured ? undefined : "Google sign-in is not set up for this app yet";
+    if (!this.account.configured) return "Google sign-in is not set up for this app yet";
+
+    return this.song ? undefined : "Looking up the song…";
   }
 
   get switching() {
@@ -154,17 +156,9 @@ export class NowPlaying extends Component {
 
   <template>
     <div class="now" data-test-now-playing>
-      <div class="screen" style={{this.screenStyle}} data-test-screen>
-        {{#unless this.radio.current}}
-          <p class="empty" data-test-nothing-playing>
-            <strong>Nothing is playing</strong>
-            <span>Paste a song link in "Start a radio".</span>
-          </p>
-        {{/unless}}
-      </div>
-
-      <div class="song">
-        {{#if this.song}}
+      {{! Shown before the lookup too, so that the video does not move down when it ends. }}
+      {{#if this.radio.current}}
+        <div class="switch">
           <div class="versions" role="group" aria-label="Song or video">
             <Button
               @variant="bare"
@@ -186,6 +180,20 @@ export class NowPlaying extends Component {
           {{else if this.switchError}}
             <p class="error small" role="alert">{{this.switchError}}</p>
           {{/if}}
+        </div>
+      {{/if}}
+
+      <div class="screen" style={{this.screenStyle}} data-test-screen>
+        {{#unless this.radio.current}}
+          <p class="empty" data-test-nothing-playing>
+            <strong>Nothing is playing</strong>
+            <span>Paste a song link in "Start a radio".</span>
+          </p>
+        {{/unless}}
+      </div>
+
+      <div class="song">
+        {{#if this.song}}
           <p class="title" data-test-now-title>{{this.song.title}}</p>
           <p class="author"><ArtistLink @song={{this.song}} /></p>
         {{else if this.radio.current}}
@@ -287,8 +295,8 @@ export class NowPlaying extends Component {
     <style scoped>
       .now {
         /**
-         * The room under the video: the Song and Video switch, the title, the artist, the time
-         * bar and the buttons.
+         * The room in the tile besides the video: the Song and Video switch above it, and the title,
+         * the artist, the time bar and the buttons under it.
          */
         --below-screen: 17rem;
 
@@ -348,6 +356,17 @@ export class NowPlaying extends Component {
       .empty span {
         font-size: 0.875rem;
         color: color-mix(in oklab, var(--color-text) 65%, transparent);
+      }
+
+      .switch {
+        display: grid;
+        justify-items: center;
+        gap: var(--gap-1);
+        text-align: center;
+      }
+
+      .switch p {
+        margin: 0;
       }
 
       .song {
