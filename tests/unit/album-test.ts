@@ -1,9 +1,13 @@
 import { module, test } from "qunit";
 import { setupTest } from "ember-qunit";
 
+import { albumWith } from "#utils/albums.ts";
+import { releasesIn } from "#utils/musicbrainz.ts";
+
 import type AccountService from "#services/account.ts";
 import type BrowseService from "#services/browse.ts";
 import type { Found } from "#utils/google.ts";
+import type { ApiReleased } from "#utils/musicbrainz.ts";
 import type { Song } from "#utils/youtube.ts";
 
 const VIDEO = "vvvvvvvvvvv";
@@ -36,13 +40,26 @@ module("Unit | the album of a song", function (hooks) {
   let account: AccountService;
   let browse: BrowseService;
   let descriptions: Record<string, string>;
+  let musicBrainz: (path: string) => Response;
+
+  const realFetch = window.fetch.bind(window);
+  const STORED = ["versions", "topic-channels", "albums"].map((key) => `radio-filter/${key}`);
 
   /**
    * An account that is signed in, where the search of all music finds only a music video.
    */
   hooks.beforeEach(function (assert) {
-    localStorage.removeItem("radio-filter/versions");
-    localStorage.removeItem("radio-filter/topic-channels");
+    for (const key of STORED) localStorage.removeItem(key);
+
+    musicBrainz = () => new Response("", { status: 500 });
+
+    window.fetch = (input) => {
+      const url = new URL(input as string);
+
+      if (url.hostname !== "musicbrainz.org") throw new Error(`An unexpected call to ${url.href}`);
+
+      return Promise.resolve(musicBrainz(url.pathname));
+    };
 
     account = this.owner.lookup("service:account") as AccountService;
     browse = this.owner.lookup("service:browse") as BrowseService;
@@ -86,8 +103,8 @@ module("Unit | the album of a song", function (hooks) {
   });
 
   hooks.afterEach(function () {
-    localStorage.removeItem("radio-filter/versions");
-    localStorage.removeItem("radio-filter/topic-channels");
+    window.fetch = realFetch;
+    for (const key of STORED) localStorage.removeItem(key);
   });
 
   function know(song: Partial<Song>) {
@@ -126,14 +143,97 @@ module("Unit | the album of a song", function (hooks) {
     assert.verifySteps([`details ${SONG}`]);
   });
 
-  test("a miss says that the app did not find the album, not that there is none", async function (assert) {
+  test("MusicBrainz names the album and the channel, so YouTube is not searched", async function (assert) {
+    know({});
+    musicBrainz = (path) =>
+      Response.json(
+        path.includes("/recording")
+          ? { recordings: [recording([{ title: "Random Access Memories", type: "Album" }])] }
+          : {
+              relations: [
+                {
+                  type: "youtube music",
+                  url: { resource: `https://music.youtube.com/channel/${TOPIC}` },
+                },
+              ],
+            },
+      );
+
+    const album = await browse.albumOfSong(VIDEO);
+
+    assert.deepEqual(album, {
+      list: "OLAK5uy_ram",
+      title: "Random Access Memories",
+      artist: { name: "Daft Punk", topicId: TOPIC },
+    });
+    assert.verifySteps([`details ${VIDEO}`]);
+
+    await browse.albumOfSong(VIDEO);
+    assert.verifySteps([], "the browser remembers the album");
+  });
+
+  test("a miss says that the app did not find the album, and another click does not search again", async function (assert) {
     know({});
     account.channelSongs = () => Promise.resolve([]);
 
-    await assert.rejects(
-      browse.albumOfSong(VIDEO),
-      /The app did not find the album of this song on YouTube\./,
-    );
+    const message = /The app did not find the album of this song on YouTube\./;
+
+    await assert.rejects(browse.albumOfSong(VIDEO), message);
     assert.verifySteps([`details ${VIDEO}`, "search all music", "find the channel of Daft Punk"]);
+
+    await assert.rejects(browse.albumOfSong(VIDEO), message);
+    assert.verifySteps([`details ${VIDEO}`]);
+  });
+});
+
+const DAFT_PUNK = [{ name: "Daft Punk", artist: { id: "daft-punk", name: "Daft Punk" } }];
+const VARIOUS = [{ name: "Various Artists", artist: { id: "various", name: "Various Artists" } }];
+
+function recording(
+  releases: { title: string; type: string; secondary?: string[]; by?: typeof VARIOUS }[],
+): ApiReleased {
+  return {
+    title: "Get Lucky",
+    "artist-credit": DAFT_PUNK,
+    releases: releases.map(({ title, type, secondary, by }) => ({
+      title,
+      status: "Official",
+      date: "2013-05-17",
+      "artist-credit": by,
+      "release-group": { "primary-type": type, "secondary-types": secondary },
+    })),
+  };
+}
+
+module("Unit | the releases of a song on MusicBrainz", function () {
+  test("albums of the artist go first, and releases of various artists are left out", function (assert) {
+    const releases = releasesIn(
+      [
+        recording([
+          { title: "Now 28", type: "Album", secondary: ["Compilation"], by: VARIOUS },
+          { title: "Get Lucky", type: "Single" },
+          { title: "The Hits", type: "Album", secondary: ["Compilation"] },
+          { title: "Random Access Memories", type: "Album" },
+        ]),
+      ],
+      "Get, Lucky (Official Video)",
+    );
+
+    assert.deepEqual(releases, {
+      artistId: "daft-punk",
+      titles: ["Random Access Memories", "Get Lucky", "The Hits"],
+    });
+  });
+
+  test("album titles match without punctuation, and without the name of the edition", function (assert) {
+    const albums = ["Let's Talk", "Bones (Deluxe Edition)", "愛"].map((title) =>
+      found({ kind: "album", id: `OLAK5uy_${title}`, title }),
+    );
+
+    assert.strictEqual(albumWith(["Let’s Talk"], albums), albums[0]);
+    assert.strictEqual(albumWith(["Let’s Talk: The 2nd Album"], albums), albums[0]);
+    assert.strictEqual(albumWith(["Unknown", "Bones"], albums), albums[1]);
+    assert.strictEqual(albumWith(["愛"], albums), albums[2]);
+    assert.strictEqual(albumWith(["<>"], albums), undefined);
   });
 });

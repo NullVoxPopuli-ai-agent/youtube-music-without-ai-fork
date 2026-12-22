@@ -34,7 +34,7 @@ export default class CreditsService extends Service {
 
   /**
    * The credits that YouTube gives a song version in its description. A music video goes through
-   * its song version first, which can cost a search (100 units). The description costs 1 unit.
+   * its song version first, which can cost a search. The description costs 1 unit.
    */
   async fromYouTube(id: string): Promise<DescribedCredits | undefined> {
     if (!this.account.configured) {

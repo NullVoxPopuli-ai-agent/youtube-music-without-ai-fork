@@ -73,6 +73,10 @@ export type Rating = "like" | "dislike" | "none";
 
 export class SignInRequired extends Error {}
 
+/**
+ * The quota belongs to the Google project of the app, so all its users share it. Each day, it has
+ * 100 searches (`search.list`), and 10,000 units for all other calls.
+ */
 const API = "https://www.googleapis.com/youtube/v3";
 
 interface Call {
@@ -301,9 +305,9 @@ function artistOfSong(song: Found): Found {
 /**
  * Music only:
  *
- * - Songs are videos in YouTube's Music category. One call, 100 quota units.
+ * - Songs are videos in YouTube's Music category. One search.
  * - Artists are the channels of those songs, so they cost nothing more.
- * - Albums are the playlists that YouTube made for albums (`OLAK5uy_`). Another 100 units,
+ * - Albums are the playlists that YouTube made for albums (`OLAK5uy_`). Another search,
  *   only when the user looks for albums.
  */
 export async function search(
@@ -338,7 +342,7 @@ export async function search(
 }
 
 /**
- * Music videos and songs for a text. It costs 100 quota units.
+ * Music videos and songs for a text. It costs one search.
  */
 export function searchMusic(token: string, query: string): Promise<Found[]> {
   return searchItems(token, { q: query, type: "video", videoCategoryId: MUSIC_CATEGORY });
@@ -499,26 +503,42 @@ export async function videoDetails(token: string, id: string): Promise<VideoDeta
 
 /**
  * The playlists of a channel. For an artist's " - Topic" channel, these are its albums and singles.
- * It costs 1 quota unit.
+ * It costs 1 quota unit for each 50.
  */
-export async function channelPlaylists(token: string, channelId: string): Promise<Found[]> {
-  const params = new URLSearchParams({ part: "snippet", channelId, maxResults: "50" });
-  const body = await getJson<{
-    items?: {
-      id: string;
-      snippet: ApiItem["snippet"];
-    }[];
-  }>(token, `${API}/playlists?${params}`, "the albums");
+export async function channelPlaylists(
+  token: string,
+  channelId: string,
+  pages = 1,
+): Promise<Found[]> {
+  const found: Found[] = [];
+  let pageToken: string | undefined;
 
-  return (body.items ?? []).flatMap(
-    (item) =>
-      foundOf({ id: { kind: "youtube#playlist", playlistId: item.id }, snippet: item.snippet }) ??
-      [],
-  );
+  for (let page = 0; page < pages; page++) {
+    const params = new URLSearchParams({ part: "snippet", channelId, maxResults: "50" });
+
+    if (pageToken) params.set("pageToken", pageToken);
+
+    const body = await getJson<{
+      items?: { id: string; snippet: ApiItem["snippet"] }[];
+      nextPageToken?: string;
+    }>(token, `${API}/playlists?${params}`, "the albums");
+
+    for (const { id, snippet } of body.items ?? []) {
+      const item = foundOf({ id: { kind: "youtube#playlist", playlistId: id }, snippet });
+
+      if (item) found.push(item);
+    }
+
+    pageToken = body.nextPageToken;
+
+    if (!pageToken) break;
+  }
+
+  return found;
 }
 
 /**
- * Album lists for a text, kept to the ones that YouTube made (`OLAK5uy_`). It costs 100 quota units.
+ * Album lists for a text, kept to the ones that YouTube made (`OLAK5uy_`). It costs one search.
  * Their channel is the artist's " - Topic" channel, which has the song versions.
  */
 export async function searchAlbums(token: string, query: string): Promise<Found[]> {
@@ -531,7 +551,7 @@ export async function searchAlbums(token: string, query: string): Promise<Found[
  * The songs of a channel, most viewed first. For an artist's " - Topic" channel, these are its
  * song versions. Such a channel has no uploads list, so a search in the channel finds them.
  * With a `title`, only the songs for that text, best match first.
- * It costs 100 quota units.
+ * It costs one search.
  */
 export function channelSongs(token: string, channelId: string, title?: string): Promise<Found[]> {
   const order: Record<string, string> = title ? { q: title } : { order: "viewCount" };
@@ -540,7 +560,7 @@ export function channelSongs(token: string, channelId: string, title?: string): 
 }
 
 /**
- * The " - Topic" channel of an artist, by name. It costs 100 quota units.
+ * The " - Topic" channel of an artist, by name. It costs one search.
  */
 export async function findTopicChannel(token: string, name: string): Promise<string | undefined> {
   const found = await searchItems(token, { q: `${name} - Topic`, type: "channel" });

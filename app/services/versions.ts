@@ -64,7 +64,7 @@ export default class VersionsService extends Service {
   }
 
   /**
-   * The song version of a video, from an earlier pair or from a search (100 quota units).
+   * The song version of a video, from an earlier pair or from a search.
    * Call it from a click that needs the song version, such as "Go to album".
    */
   async songVersionOf(song: Song): Promise<string | undefined> {
@@ -76,7 +76,7 @@ export default class VersionsService extends Service {
   }
 
   /**
-   * The id of the other version, from an earlier pair or from a search (100 quota units).
+   * The id of the other version, from an earlier pair or from a search.
    */
   async #other(song: Song, version: Version): Promise<string | undefined> {
     const known = this.#pairs.get(song.id);

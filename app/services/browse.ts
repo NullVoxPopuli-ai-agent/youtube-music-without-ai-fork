@@ -1,6 +1,7 @@
 import { trackedArray } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 
+import { albumWith, KnownAlbums } from "#utils/albums.ts";
 import {
   AlbumPage,
   type AlbumRef,
@@ -15,6 +16,7 @@ import {
 } from "#utils/browse-pages.ts";
 import { creditsOfDescription } from "#utils/credits.ts";
 import { type Found, songFromFound, type VideoDetails } from "#utils/google.ts";
+import { findReleases, youTubeMusicChannelOf } from "#utils/musicbrainz.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
 import {
   artistNameOf,
@@ -37,9 +39,15 @@ import type VersionsService from "#services/versions.ts";
  */
 const ALBUMS_FOR_SONGS = 3;
 
-function sameTitle(a: string, b: string): boolean {
-  return a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
-}
+/**
+ * Up to 200 albums and singles of an artist, for 1 quota unit each 50. A search is much more scarce.
+ */
+const ALBUM_PAGES = 4;
+
+/**
+ * MusicBrainz can take long when it is busy.
+ */
+const MUSICBRAINZ_WAIT_MS = 10_000;
 
 /**
  * The album that a song version names in its description.
@@ -70,6 +78,8 @@ export default class BrowseService extends Service {
   pages = trackedArray<BrowsePage>(
     (readStored<StoredPage[]>(PAGES_KEY) ?? []).map((page) => pageOf(this, page)),
   );
+
+  #albums = new KnownAlbums();
 
   /**
    * The " - Topic" channels found by name, so each artist costs the channel search once.
@@ -213,47 +223,117 @@ export default class BrowseService extends Service {
   }
 
   /**
-   * Only a song version names its album, in its description. The description tells a song version
-   * better than the channel name, which can lack " - Topic", so the song itself goes first (1 unit).
-   * A music video goes through its song version. Then the album is among the playlists of the
-   * artist's " - Topic" channel.
+   * The album of a song, with as few YouTube searches as possible, because all users of the app
+   * share 100 a day. This browser remembers the answer.
+   *
+   * 1. A song version names its album in its description. The channel name can lack " - Topic",
+   *    so the description decides.
+   * 2. For a music video, MusicBrainz names the albums, and the artist's channel.
+   * 3. YouTube searches find the song version of the video, which names the album.
    */
   async albumOfSong(id: string): Promise<AlbumRef> {
+    const known = this.#albums.get(id);
+
+    if (known) return known;
+
     await this.account.ensureSignedIn();
 
-    let details = await this.account.videoDetails(id);
-    let title = albumIn(details);
+    const details = await this.account.videoDetails(id);
+    const album =
+      (await this.#albumNamedIn(details)) ??
+      (await this.#albumFromMusicBrainz(id)) ??
+      (await this.#albumFromSearch(id));
 
-    if (!title) {
-      const songId = await this.#songVersionOf(id);
+    if (!album) throw new Error("The app did not find the album of this song on YouTube.");
 
-      details = songId && songId !== id ? await this.account.videoDetails(songId) : undefined;
-      title = albumIn(details);
-    }
+    this.#albums.set(id, album);
 
-    if (!details || !title) {
-      throw new Error("The app did not find the album of this song on YouTube.");
-    }
+    return album;
+  }
+
+  /**
+   * The album that the description of a song version names, among the playlists of its channel,
+   * or else from one search.
+   */
+  async #albumNamedIn(details: VideoDetails | undefined): Promise<AlbumRef | undefined> {
+    const title = albumIn(details);
+
+    if (!details || !title) return undefined;
 
     const artist = { name: artistNameOf(details.channelTitle), topicId: details.channelId };
-    const owned = await this.account.channelPlaylists(details.channelId);
-    let album = owned.find((found) => found.kind === "album" && sameTitle(found.title, title));
+    const owned = await this.account.channelPlaylists(details.channelId, ALBUM_PAGES);
+    let album = albumWith([title], owned);
 
     if (!album) {
       const found = await this.account.searchAlbums(`${artist.name} ${title}`);
 
-      album = found.find((item) => sameTitle(item.title, title)) ?? found[0];
+      album = albumWith([title], found) ?? found[0];
     }
 
-    if (!album) throw new Error(`YouTube did not find the album "${title}".`);
-
-    return { list: album.id, title: album.title, artist };
+    return album && { list: album.id, title: album.title, artist };
   }
 
   /**
-   * The song version of a song: known, or from a search of all music (100 units). That search often
-   * finds only music videos, so the next one looks in the artist's " - Topic" channel, which has
-   * only song versions (100 units, and 100 more the first time for the channel of an artist).
+   * MusicBrainz names the releases of the song. YouTube lists the albums of the artist's channel,
+   * which costs no search. MusicBrainz is often busy, and then the searches take over.
+   */
+  async #albumFromMusicBrainz(id: string): Promise<AlbumRef | undefined> {
+    const song = await this.songs.lookup(id);
+
+    if (!song) return undefined;
+
+    const name = artistOf(song);
+    const key = name.toLocaleLowerCase();
+    const known = this.#topics.get(key);
+    const lookup = findReleases(songTitleOf(song), name).then(async (releases) => {
+      if (!releases?.titles.length) return undefined;
+
+      const topicId = known ?? (await youTubeMusicChannelOf(releases.artistId));
+
+      return topicId ? { titles: releases.titles, topicId } : undefined;
+    });
+    const found = await Promise.race([
+      lookup.catch(() => undefined),
+      new Promise<undefined>((resolve) => setTimeout(resolve, MUSICBRAINZ_WAIT_MS)),
+    ]);
+
+    if (!found) return undefined;
+
+    const { titles, topicId } = found;
+    const owned = await this.account.channelPlaylists(topicId, ALBUM_PAGES);
+
+    /**
+     * A channel with albums is the one that YouTube Music shows for the artist.
+     */
+    if (!known && owned.some((item) => item.kind === "album")) this.#keepTopic(key, topicId);
+
+    const album = albumWith(titles, owned);
+
+    return album && { list: album.id, title: album.title, artist: { name, topicId } };
+  }
+
+  /**
+   * The album through YouTube searches. A miss is remembered for a day, so that another click
+   * does not search again.
+   */
+  async #albumFromSearch(id: string): Promise<AlbumRef | undefined> {
+    if (this.#albums.missed(id)) return undefined;
+
+    const songId = await this.#songVersionOf(id);
+    const album =
+      songId && songId !== id
+        ? await this.#albumNamedIn(await this.account.videoDetails(songId))
+        : undefined;
+
+    if (!album) this.#albums.miss(id);
+
+    return album;
+  }
+
+  /**
+   * The song version of a song: known, or from a search of all music. That search often finds
+   * only music videos, so the next one looks in the artist's " - Topic" channel, which has only
+   * song versions. The channel of an artist can cost one more search, the first time.
    */
   async #songVersionOf(id: string): Promise<string | undefined> {
     const song = await this.songs.lookup(id);
@@ -275,7 +355,7 @@ export default class BrowseService extends Service {
 
   /**
    * The artist's " - Topic" channel: known from a song version, remembered from before,
-   * or found by name with one channel search (100 units).
+   * or found by name with one channel search.
    */
   async topicOf(artist: ArtistRef): Promise<string> {
     if (artist.topicId) return artist.topicId;
@@ -301,12 +381,14 @@ export default class BrowseService extends Service {
 
     const found = await this.account.findTopicChannel(name);
 
-    if (found) {
-      this.#topics.set(key, found);
-      writeStored(TOPICS_KEY, Array.from(this.#topics));
-    }
+    if (found) this.#keepTopic(key, found);
 
     return found;
+  }
+
+  #keepTopic(key: string, topicId: string) {
+    this.#topics.set(key, topicId);
+    writeStored(TOPICS_KEY, Array.from(this.#topics));
   }
 
   /**
@@ -321,7 +403,7 @@ export default class BrowseService extends Service {
   }
 
   /**
-   * The songs of the " - Topic" channel, most viewed first (100 units).
+   * The songs of the " - Topic" channel, most viewed first (one search).
    * If YouTube lists none, the songs of the first albums fill in, which the hidden player reads.
    */
   async songsOfArtist(artist: ArtistRef, topicId: string): Promise<string[]> {

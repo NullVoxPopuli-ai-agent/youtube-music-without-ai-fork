@@ -1,3 +1,4 @@
+import { keyOf } from "#utils/albums.ts";
 import { addCredit, type Credit } from "#utils/credits.ts";
 import { cleanTitle } from "#utils/youtube.ts";
 
@@ -8,6 +9,11 @@ const API = "https://musicbrainz.org/ws/2";
  */
 const GAP_MS = 1100;
 const RETRIES = 1;
+
+/**
+ * For the album of a song, where the next step is a YouTube search, and those are scarce.
+ */
+const ALBUM_RETRIES = 3;
 
 /**
  * A busy MusicBrainz can keep a request open for minutes. A quick "busy" is better than a long wait.
@@ -23,7 +29,7 @@ function wait(ms: number) {
 /**
  * One call at a time, a second apart. A 503 tries again after the next gap.
  */
-function getJson<T>(path: string): Promise<T> {
+function getJson<T>(path: string, retries = RETRIES): Promise<T> {
   const call = last.then(async () => {
     for (let attempt = 0; ; attempt++) {
       const response = await fetch(`${API}/${path}`, {
@@ -39,7 +45,7 @@ function getJson<T>(path: string): Promise<T> {
 
       if (response.ok) return (await response.json()) as T;
 
-      if (response.status === 503 && attempt >= RETRIES) {
+      if (response.status === 503 && attempt >= retries) {
         throw new Error("MusicBrainz is busy. Try again later.");
       }
 
@@ -120,9 +126,9 @@ function pick(recordings: ApiRecording[], title: string): ApiRecording | undefin
   return same[0];
 }
 
-async function searchRecordings(query: string): Promise<ApiRecording[]> {
+async function searchRecordings(query: string, retries?: number): Promise<ApiRecording[]> {
   const params = new URLSearchParams({ query, fmt: "json", limit: "100" });
-  const body = await getJson<{ recordings?: ApiRecording[] }>(`recording?${params}`);
+  const body = await getJson<{ recordings?: ApiRecording[] }>(`recording?${params}`, retries);
 
   return body.recordings ?? [];
 }
@@ -204,4 +210,114 @@ export async function recordingCredits(id: string): Promise<RecordingCredits> {
     isrcs: recording.isrcs ?? [],
     credits,
   };
+}
+
+interface ApiArtist {
+  id: string;
+  name: string;
+}
+
+interface ApiCredit {
+  name: string;
+  artist: ApiArtist;
+}
+
+export interface ApiReleased {
+  title: string;
+  "artist-credit"?: ApiCredit[];
+  releases?: {
+    title: string;
+    status?: string;
+    date?: string;
+    /**
+     * Left out when it is the same as the one of the recording.
+     */
+    "artist-credit"?: ApiCredit[];
+    "release-group"?: { "primary-type"?: string; "secondary-types"?: string[] };
+  }[];
+}
+
+/**
+ * The releases of a song by its artist.
+ */
+export interface SongReleases {
+  artistId: string;
+  /**
+   * The most likely album first.
+   */
+  titles: string[];
+}
+
+/**
+ * An album before an EP before a single. A compilation, a live album, or a remix album goes last.
+ */
+function rankOf(type: string | undefined, secondary: readonly string[]): number {
+  const rank = ["Album", "EP", "Single"].indexOf(type ?? "");
+
+  return (rank < 0 ? 3 : rank) + (secondary.length ? 4 : 0);
+}
+
+/**
+ * The official releases of a song that are by its artist, and not by "Various Artists".
+ */
+export function releasesIn(
+  recordings: readonly ApiReleased[],
+  title: string,
+): SongReleases | undefined {
+  const wanted = keyOf(cleanTitle(title));
+  const same = recordings.filter((item) => keyOf(cleanTitle(item.title)) === wanted);
+  const artistId = same[0]?.["artist-credit"]?.[0]?.artist.id;
+
+  if (!artistId) return undefined;
+
+  const found = same
+    .filter((item) => item["artist-credit"]?.[0]?.artist.id === artistId)
+    .flatMap((item) => item.releases ?? [])
+    .filter((release) => {
+      const credit = release["artist-credit"]?.[0];
+
+      return release.status === "Official" && (!credit || credit.artist.id === artistId);
+    })
+    .map((release) => ({
+      title: release.title,
+      date: release.date || "9999",
+      rank: rankOf(
+        release["release-group"]?.["primary-type"],
+        release["release-group"]?.["secondary-types"] ?? [],
+      ),
+    }));
+
+  found.sort((a, b) => a.rank - b.rank || a.date.localeCompare(b.date));
+
+  return { artistId, titles: Array.from(new Set(found.map((release) => release.title))) };
+}
+
+/**
+ * The releases of a song, by its title and artist. It costs one call.
+ */
+export async function findReleases(
+  title: string,
+  artist: string,
+): Promise<SongReleases | undefined> {
+  const query = `recording:${quoted(cleanTitle(title))} AND artist:${quoted(artist)}`;
+
+  return releasesIn(await searchRecordings(query, ALBUM_RETRIES), title);
+}
+
+/**
+ * The YouTube Music channel of an artist, if MusicBrainz has a link to it. It costs one call.
+ */
+export async function youTubeMusicChannelOf(artistId: string): Promise<string | undefined> {
+  const artist = await getJson<{ relations?: { type: string; url?: { resource: string } }[] }>(
+    `artist/${encodeURIComponent(artistId)}?inc=url-rels&fmt=json`,
+    ALBUM_RETRIES,
+  );
+
+  for (const { type, url } of artist.relations ?? []) {
+    const channel = /\/channel\/(UC[\w-]{22})/.exec(url?.resource ?? "")?.[1];
+
+    if (type === "youtube music" && channel) return channel;
+  }
+
+  return undefined;
 }
