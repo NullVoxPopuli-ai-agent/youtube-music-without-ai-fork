@@ -3,6 +3,7 @@ import { ThemeToggle } from "nvp.ui/theme-toggle";
 
 import { AccountButton } from "#components/account-button.gts";
 import { AutoplayToggle } from "#components/autoplay-toggle.gts";
+import { ErrorBar } from "#components/error-bar.gts";
 import { HeaderMenu } from "#components/header-menu.gts";
 import { HeaderNowTitle } from "#components/header-now-title.gts";
 import { HeaderSearch } from "#components/header-search.gts";
@@ -46,6 +47,7 @@ import { Workspace } from "#components/workspace.gts";
     {{! After the tiles, so that its anchor in the Now playing tile is on the page first. }}
     <Player />
     <PlaylistPicker />
+    <ErrorBar />
   </PolicyGate>
 
   <style scoped>
@@ -148,6 +150,10 @@ import { Workspace } from "#components/workspace.gts";
      * The header text lines up with the tile titles: the space around the tiles plus the space in them.
      */
     .top {
+      /**
+       * On a phone, the error bar goes above the header.
+       */
+      anchor-name: --app-header;
       padding-inline: calc(var(--gap-2) + var(--padding-3) + var(--border-width));
     }
 

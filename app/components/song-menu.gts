@@ -4,15 +4,13 @@ import { service } from "@ember/service";
 
 import { Button } from "nvp.ui/button";
 import { Menu } from "nvp.ui/menu";
-import { getPromiseState } from "reactiveweb/get-promise-state";
 
-import { SiteText } from "#components/site-link.gts";
-import { messageOf } from "#utils/errors.ts";
 import MoreIcon from "~icons/material-symbols/more-vert";
 import ExternalIcon from "~icons/material-symbols/open-in-new";
 
 import type AccountService from "#services/account.ts";
 import type BrowseService from "#services/browse.ts";
+import type ErrorsService from "#services/errors.ts";
 import type FlagsService from "#services/flags.ts";
 import type PlaylistsService from "#services/playlists.ts";
 import type RadioService from "#services/radio.ts";
@@ -37,14 +35,13 @@ interface Signature {
  */
 export class SongMenu extends Component<Signature> {
   @service declare account: AccountService;
+  @service declare errors: ErrorsService;
   @service declare flags: FlagsService;
   @service declare playlists: PlaylistsService;
   @service declare ratings: RatingsService;
   @service declare radio: RadioService;
   @service declare browse: BrowseService;
   @service declare versions: VersionsService;
-
-  @tracked action: Promise<unknown> | undefined;
 
   /**
    * The link that the last Copy put on the clipboard, for the "Copied" note.
@@ -59,17 +56,8 @@ export class SongMenu extends Component<Signature> {
     return this.flags.has(this.args.id);
   }
 
-  get error() {
-    const { finding } = this.browse;
-    const found = finding?.id === this.args.id ? getPromiseState(finding.promise).error : undefined;
-
-    if (found) return messageOf(found);
-
-    return messageOf(this.action ? getPromiseState(this.action).error : undefined);
-  }
-
   rate = (rating: Rating) => {
-    this.action = this.ratings.rate(this.args.id, this.rating === rating ? "none" : rating);
+    this.errors.watch(this.ratings.rate(this.args.id, this.rating === rating ? "none" : rating));
   };
 
   /**
@@ -96,7 +84,8 @@ export class SongMenu extends Component<Signature> {
         ? `https://music.youtube.com/watch?v=${this.args.id}`
         : `https://youtu.be/${this.args.id}`;
 
-    this.action = navigator.clipboard.writeText(url).then(() => this.#copied(site));
+    this.copied = undefined;
+    this.errors.watch(navigator.clipboard.writeText(url).then(() => this.#copied(site)));
   };
 
   #copied(site: "music" | "youtube") {
@@ -104,7 +93,7 @@ export class SongMenu extends Component<Signature> {
   }
 
   addToPlaylist = () => {
-    this.action = this.playlists.pick(this.args.id);
+    this.errors.watch(this.playlists.pick(this.args.id));
   };
 
   <template>
@@ -212,9 +201,7 @@ export class SongMenu extends Component<Signature> {
         </items.Item>
       </m.Content>
     </Menu>
-    {{#if this.error}}
-      <span class="error" role="alert"><SiteText @text={{this.error}} /></span>
-    {{else if this.copied}}
+    {{#if this.copied}}
       <span class="note" role="status" data-test-copied>Link copied</span>
     {{/if}}
 
@@ -255,11 +242,6 @@ export class SongMenu extends Component<Signature> {
       .note {
         font-size: 0.75rem;
         color: var(--color-muted-text);
-      }
-
-      .error {
-        font-size: 0.75rem;
-        color: var(--color-danger-text);
       }
     </style>
   </template>

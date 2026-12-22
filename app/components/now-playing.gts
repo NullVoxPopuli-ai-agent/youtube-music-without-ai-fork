@@ -1,5 +1,4 @@
 import Component from "@glimmer/component";
-import { tracked } from "@glimmer/tracking";
 import { service } from "@ember/service";
 import { trustHTML } from "@ember/template";
 
@@ -9,10 +8,8 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 
 import { ArtistLink } from "#components/artist-link.gts";
 import { Scrubber } from "#components/scrubber.gts";
-import { SiteText } from "#components/site-link.gts";
 import { SongMenu } from "#components/song-menu.gts";
 import { aiLabel } from "#utils/ammit.ts";
-import { messageOf } from "#utils/errors.ts";
 import { WIDE } from "#utils/youtube.ts";
 import PauseIcon from "~icons/material-symbols/pause-rounded";
 import PlayIcon from "~icons/material-symbols/play-arrow-rounded";
@@ -24,6 +21,7 @@ import LikedIcon from "~icons/material-symbols/thumb-up";
 import LikeIcon from "~icons/material-symbols/thumb-up-outline";
 
 import type AccountService from "#services/account.ts";
+import type ErrorsService from "#services/errors.ts";
 import type FlagsService from "#services/flags.ts";
 import type RadioService from "#services/radio.ts";
 import type RatingsService from "#services/ratings.ts";
@@ -43,6 +41,7 @@ export class NowPlaying extends Component {
   @service declare skips: SkipsService;
   @service declare account: AccountService;
   @service declare ratings: RatingsService;
+  @service declare errors: ErrorsService;
   @service declare flags: FlagsService;
   @service declare versions: VersionsService;
 
@@ -77,15 +76,6 @@ export class NowPlaying extends Component {
 
     return this.version === "song" ? "video" : "song";
   }
-
-  get switchError() {
-    return messageOf(this.switching?.error);
-  }
-
-  /**
-   * The last Like or Dislike click, for its error.
-   */
-  @tracked rating: Promise<void> | undefined;
 
   get song() {
     const id = this.radio.current;
@@ -138,10 +128,6 @@ export class NowPlaying extends Component {
     return this.current === "dislike";
   }
 
-  get ratingError() {
-    return messageOf(this.rating ? getPromiseState(this.rating).error : undefined);
-  }
-
   toggleLike = () => {
     this.#rate(this.liked ? "none" : "like");
   };
@@ -158,9 +144,11 @@ export class NowPlaying extends Component {
 
     if (!id) return;
 
-    this.rating = this.ratings.rate(id, rating).then(() => {
-      if (rating === "dislike" && this.radio.current === id) this.radio.skip();
-    });
+    this.errors.watch(
+      this.ratings.rate(id, rating).then(() => {
+        if (rating === "dislike" && this.radio.current === id) this.radio.skip();
+      }),
+    );
   }
 
   <template>
@@ -188,8 +176,6 @@ export class NowPlaying extends Component {
           </div>
           {{#if this.switching.isLoading}}
             <p class="muted small finding shimmer" role="status">Finding the other version…</p>
-          {{else if this.switchError}}
-            <p class="error small" role="alert"><SiteText @text={{this.switchError}} /></p>
           {{/if}}
         </div>
       {{/if}}
@@ -296,11 +282,6 @@ export class NowPlaying extends Component {
           {{/if}}
         </span>
       </div>
-
-      {{#if this.ratingError}}
-        <p class="error" role="alert"><SiteText @text={{this.ratingError}} /></p>
-      {{/if}}
-
     </div>
 
     <style scoped>
@@ -495,15 +476,9 @@ export class NowPlaying extends Component {
         padding: var(--padding-2);
       }
 
-      .error {
-        margin: 0;
-        color: var(--color-danger-text);
-        text-align: center;
-      }
-
       /**
        * A short tile: the title and the artist on one line, and the Song and Video switch
-       * only in the ⋮ menu. Its messages stay, under the buttons. The video keeps its 200px minimum.
+       * only in the ⋮ menu. Its "Finding…" note stays, under the buttons. The video keeps its 200px minimum.
        */
       @container now-playing (height < 30rem) {
         .screen {
