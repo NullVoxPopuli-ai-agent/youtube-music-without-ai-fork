@@ -95,7 +95,7 @@ The app keeps its own queue, and gives the visible player one song at a time (`l
 - Such a channel has no uploads list, so its songs come from a search in the channel (`channelId`, most viewed first, 100 units). Its albums are its playlists (1 unit). If the channel search finds no songs, the hidden player reads the songs of the first albums.
 - The Artist tile also lists the music videos of the artist's own channel (`UULF` list, read by the hidden player). The artist mix lists (`RDEM…`) do not play in the embedded player.
 - The hidden player for lists makes a new player for each read, and removes it when it has the songs, so the answer of one read cannot be taken for another.
-- Go to album: only a song version names its album, in its description (`videos.list`, 1 unit). A video goes through its song version first. The album is the " - Topic" channel's playlist with that title, or else an album search (100 units).
+- Go to album: only a song version names its album, in its description (`videos.list`, 1 unit). A video goes through its song version first: a search of all music (100 units), and if that finds only videos, a search in the artist's " - Topic" channel (100 units, and 100 more to find the channel the first time). The album is the " - Topic" channel's playlist with that title, or else an album search (100 units).
 - A playlist link (`/playlist?list=…`), such as the share link of a personal Discover Mix, plays through the hidden player, and stays under "Your mixes" on Home. The Data API cannot read personal mixes.
 - Everything starts from a click or a player event. No template, getter or modifier starts a fetch or a timer. The time display follows a timer that the "playing" event starts.
 

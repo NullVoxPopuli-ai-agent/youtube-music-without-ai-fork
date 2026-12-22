@@ -14,9 +14,16 @@ import {
   type StoredPage,
 } from "#utils/browse-pages.ts";
 import { creditsOfDescription } from "#utils/credits.ts";
-import { type Found, songFromFound } from "#utils/google.ts";
+import { type Found, songFromFound, type VideoDetails } from "#utils/google.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
-import { artistNameOf, isTopicChannel, type Song } from "#utils/youtube.ts";
+import {
+  artistNameOf,
+  artistOf,
+  cleanTitle,
+  isTopicChannel,
+  type Song,
+  songTitleOf,
+} from "#utils/youtube.ts";
 
 import type AccountService from "#services/account.ts";
 import type CreditsService from "#services/credits.ts";
@@ -32,6 +39,13 @@ const ALBUMS_FOR_SONGS = 3;
 
 function sameTitle(a: string, b: string): boolean {
   return a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+}
+
+/**
+ * The album that a song version names in its description.
+ */
+function albumIn(details: VideoDetails | undefined): string | undefined {
+  return details ? creditsOfDescription(details.description)?.album : undefined;
 }
 
 const TOPICS_KEY = "radio-filter/topic-channels";
@@ -199,21 +213,27 @@ export default class BrowseService extends Service {
   }
 
   /**
-   * Only a song version names its album, in its description. A music video goes through its
-   * song version first. Then the album is among the playlists of the artist's " - Topic" channel.
+   * Only a song version names its album, in its description. The description tells a song version
+   * better than the channel name, which can lack " - Topic", so the song itself goes first (1 unit).
+   * A music video goes through its song version. Then the album is among the playlists of the
+   * artist's " - Topic" channel.
    */
   async albumOfSong(id: string): Promise<AlbumRef> {
     await this.account.ensureSignedIn();
 
-    const song = await this.songs.lookup(id);
-    const songId = song ? await this.versions.songVersionOf(song) : undefined;
+    let details = await this.account.videoDetails(id);
+    let title = albumIn(details);
 
-    if (!songId) throw new Error("YouTube has no album for this song.");
+    if (!title) {
+      const songId = await this.#songVersionOf(id);
 
-    const details = await this.account.videoDetails(songId);
-    const title = details ? creditsOfDescription(details.description)?.album : undefined;
+      details = songId && songId !== id ? await this.account.videoDetails(songId) : undefined;
+      title = albumIn(details);
+    }
 
-    if (!details || !title) throw new Error("YouTube has no album for this song.");
+    if (!details || !title) {
+      throw new Error("The app did not find the album of this song on YouTube.");
+    }
 
     const artist = { name: artistNameOf(details.channelTitle), topicId: details.channelId };
     const owned = await this.account.channelPlaylists(details.channelId);
@@ -231,20 +251,36 @@ export default class BrowseService extends Service {
   }
 
   /**
+   * The song version of a song: known, or from a search of all music (100 units). That search often
+   * finds only music videos, so the next one looks in the artist's " - Topic" channel, which has
+   * only song versions (100 units, and 100 more the first time for the channel of an artist).
+   */
+  async #songVersionOf(id: string): Promise<string | undefined> {
+    const song = await this.songs.lookup(id);
+
+    if (!song) return undefined;
+
+    const songId = await this.versions.songVersionOf(song);
+
+    if (songId) return songId;
+
+    const topicId = await this.#findTopic(artistOf(song));
+
+    if (!topicId) return undefined;
+
+    const found = await this.account.channelSongs(topicId, cleanTitle(songTitleOf(song)));
+
+    return this.versions.songVersionIn(found, song);
+  }
+
+  /**
    * The artist's " - Topic" channel: known from a song version, remembered from before,
    * or found by name with one channel search (100 units).
    */
   async topicOf(artist: ArtistRef): Promise<string> {
     if (artist.topicId) return artist.topicId;
 
-    const key = artist.name.toLocaleLowerCase();
-    const known = this.#topics.get(key);
-
-    if (known) return known;
-
-    await this.account.ensureSignedIn();
-
-    const found = await this.account.findTopicChannel(artist.name);
+    const found = await this.#findTopic(artist.name);
 
     if (!found) {
       throw new Error(
@@ -252,8 +288,23 @@ export default class BrowseService extends Service {
       );
     }
 
-    this.#topics.set(key, found);
-    writeStored(TOPICS_KEY, Array.from(this.#topics));
+    return found;
+  }
+
+  async #findTopic(name: string): Promise<string | undefined> {
+    const key = name.toLocaleLowerCase();
+    const known = this.#topics.get(key);
+
+    if (known) return known;
+
+    await this.account.ensureSignedIn();
+
+    const found = await this.account.findTopicChannel(name);
+
+    if (found) {
+      this.#topics.set(key, found);
+      writeStored(TOPICS_KEY, Array.from(this.#topics));
+    }
 
     return found;
   }

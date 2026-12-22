@@ -530,10 +530,13 @@ export async function searchAlbums(token: string, query: string): Promise<Found[
 /**
  * The songs of a channel, most viewed first. For an artist's " - Topic" channel, these are its
  * song versions. Such a channel has no uploads list, so a search in the channel finds them.
+ * With a `title`, only the songs for that text, best match first.
  * It costs 100 quota units.
  */
-export function channelSongs(token: string, channelId: string): Promise<Found[]> {
-  return searchItems(token, { channelId, type: "video", order: "viewCount", maxResults: "50" });
+export function channelSongs(token: string, channelId: string, title?: string): Promise<Found[]> {
+  const order: Record<string, string> = title ? { q: title } : { order: "viewCount" };
+
+  return searchItems(token, { channelId, type: "video", maxResults: "50", ...order });
 }
 
 /**

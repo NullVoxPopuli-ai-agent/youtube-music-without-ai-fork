@@ -49,7 +49,9 @@ export default class CreditsService extends Service {
     const songId = song ? await this.versions.songVersionOf(song) : undefined;
 
     if (!songId)
-      throw new Error("YouTube has no song version of this video, so it has no credits.");
+      throw new Error(
+        "The app did not find a song version of this video on YouTube, so it has no credits.",
+      );
 
     const details = await this.account.videoDetails(songId);
 
