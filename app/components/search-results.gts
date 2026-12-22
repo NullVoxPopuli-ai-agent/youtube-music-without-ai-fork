@@ -158,9 +158,9 @@ export class SearchResults extends Component {
           <Button type="submit" @variant="primary">Search</Button>
         </div>
         <p class="note">
-          Songs and artists use 100 of the 10,000
+          Songs and artists use one of the 100
           <SiteLink @name="YouTube" />
-          quota units of the day, and albums 100 more.
+          searches that all users of this app share each day, and albums one more.
         </p>
       </form>
 

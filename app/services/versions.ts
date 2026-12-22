@@ -2,7 +2,7 @@ import Service, { service } from "@ember/service";
 
 import { type Found, songFromFound } from "#utils/google.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
-import { artistNameOf, cleanTitle, isSongVersion, type Song, songTitleOf } from "#utils/youtube.ts";
+import { artistOf, cleanTitle, isSongVersion, type Song, songTitleOf } from "#utils/youtube.ts";
 
 import type AccountService from "#services/account.ts";
 import type SongsService from "#services/songs.ts";
@@ -47,8 +47,8 @@ export default class VersionsService extends Service {
     if (!other) {
       throw new Error(
         version === "song"
-          ? "YouTube has no song version of this video."
-          : "YouTube has no music video of this song.",
+          ? "The app did not find a song version of this video on YouTube."
+          : "The app did not find a music video of this song on YouTube.",
       );
     }
 
@@ -64,7 +64,7 @@ export default class VersionsService extends Service {
   }
 
   /**
-   * The song version of a video, from an earlier pair or from a search (100 quota units).
+   * The song version of a video, from an earlier pair or from a search.
    * Call it from a click that needs the song version, such as "Go to album".
    */
   async songVersionOf(song: Song): Promise<string | undefined> {
@@ -76,7 +76,7 @@ export default class VersionsService extends Service {
   }
 
   /**
-   * The id of the other version, from an earlier pair or from a search (100 quota units).
+   * The id of the other version, from an earlier pair or from a search.
    */
   async #other(song: Song, version: Version): Promise<string | undefined> {
     const known = this.#pairs.get(song.id);
@@ -84,10 +84,20 @@ export default class VersionsService extends Service {
     if (known) return known;
 
     const found = await this.account.searchMusic(
-      `${artistNameOf(song.author)} ${cleanTitle(songTitleOf(song))}`,
+      `${artistOf(song)} ${cleanTitle(songTitleOf(song))}`,
     );
-    const match = this.#pick(found, song, version);
 
+    return this.#keep(song, this.#pick(found, song, version));
+  }
+
+  /**
+   * The song version of a video among the songs of its artist's " - Topic" channel.
+   */
+  songVersionIn(found: Found[], song: Song): string | undefined {
+    return this.#keep(song, this.#pick(found, song, "song"));
+  }
+
+  #keep(song: Song, match: Found | undefined): string | undefined {
     if (!match) return undefined;
 
     this.songs.know([songFromFound(match)]);
@@ -109,6 +119,11 @@ export default class VersionsService extends Service {
       if (this.versionOf(itemSong) !== version) return false;
 
       const itemCore = coreOf(songTitleOf(itemSong));
+
+      /**
+       * A title with only text in brackets has no words left, and each title includes that.
+       */
+      if (!core || !itemCore) return false;
 
       return itemCore.includes(core) || core.includes(itemCore);
     });

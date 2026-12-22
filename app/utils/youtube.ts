@@ -139,6 +139,16 @@ export function artistNameOf(channel: string): string {
   return channel.replace(TOPIC, "").replace(/VEVO$/i, "");
 }
 
+/**
+ * The artist of a song. A music video's title often starts with the artist, "Artist - Title", and
+ * its channel can be a label's, so the title names the artist then.
+ */
+export function artistOf(song: Song): string {
+  const named = songTitleOf(song) === song.title || isTopicChannel(song.author);
+
+  return (named ? artistNameOf(song.author) : (song.title.split(" - ")[0] as string)).trim();
+}
+
 interface OEmbed {
   title: string;
   author_name: string;

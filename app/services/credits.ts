@@ -34,7 +34,7 @@ export default class CreditsService extends Service {
 
   /**
    * The credits that YouTube gives a song version in its description. A music video goes through
-   * its song version first, which can cost a search (100 units). The description costs 1 unit.
+   * its song version first, which can cost a search. The description costs 1 unit.
    */
   async fromYouTube(id: string): Promise<DescribedCredits | undefined> {
     if (!this.account.configured) {
@@ -49,7 +49,9 @@ export default class CreditsService extends Service {
     const songId = song ? await this.versions.songVersionOf(song) : undefined;
 
     if (!songId)
-      throw new Error("YouTube has no song version of this video, so it has no credits.");
+      throw new Error(
+        "The app did not find a song version of this video on YouTube, so it has no credits.",
+      );
 
     const details = await this.account.videoDetails(songId);
 

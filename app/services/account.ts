@@ -228,12 +228,12 @@ export default class AccountService extends Service {
     return this.#withToken((token) => videoDetails(token, id));
   }
 
-  async channelPlaylists(channelId: string): Promise<Found[]> {
-    return this.#withToken((token) => channelPlaylists(token, channelId));
+  async channelPlaylists(channelId: string, pages?: number): Promise<Found[]> {
+    return this.#withToken((token) => channelPlaylists(token, channelId, pages));
   }
 
-  async channelSongs(channelId: string): Promise<Found[]> {
-    return this.#withToken((token) => channelSongs(token, channelId));
+  async channelSongs(channelId: string, title?: string): Promise<Found[]> {
+    return this.#withToken((token) => channelSongs(token, channelId, title));
   }
 
   async searchAlbums(query: string): Promise<Found[]> {

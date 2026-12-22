@@ -23,8 +23,8 @@ const VIDEOS_KEY = "radio-filter/search-videos";
 export const SEARCH_KINDS: readonly SearchKind[] = ["track", "artist", "album"];
 
 /**
- * Music search, with the Data API. Songs and artists cost 100 quota units together,
- * and albums 100 more, so a search runs only when the user asks, not when a checkbox changes.
+ * Music search, with the Data API. Songs and artists cost one search together,
+ * and albums one more, so a search runs only when the user asks, not when a checkbox changes.
  */
 export default class SearchService extends Service {
   @service declare account: AccountService;
@@ -83,7 +83,7 @@ export default class SearchService extends Service {
 
   /**
    * One channel search to find the " - Topic" channel (once for each artist), and one search
-   * in it (100 quota units each), so it runs only from a click.
+   * in it (one search each), so it runs only from a click.
    */
   findMore = (artist: Found, results: SearchResults) => {
     this.more = this.#songsOf(artist, results);
