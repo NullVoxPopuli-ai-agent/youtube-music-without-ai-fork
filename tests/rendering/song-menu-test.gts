@@ -1,8 +1,9 @@
-import { click, render } from "@ember/test-helpers";
+import { click, render, waitFor } from "@ember/test-helpers";
 import { module, test } from "qunit";
 import { setupRenderingTest } from "ember-qunit";
 
 import { ArtistLink } from "#components/artist-link.gts";
+import { ErrorBar } from "#components/error-bar.gts";
 import { SongMenu } from "#components/song-menu.gts";
 
 import type SongsService from "#services/songs.ts";
@@ -11,7 +12,7 @@ import type { Song } from "#utils/youtube.ts";
 module("Rendering | song menu", function (hooks) {
   setupRenderingTest(hooks);
 
-  test("the error of one artist link does not show on the menu of each song", async function (assert) {
+  test("an error shows in the error bar, not in the rows of the songs", async function (assert) {
     /**
      * Without a channel id, the link needs Google sign-in, which the tests do not have.
      */
@@ -26,13 +27,27 @@ module("Rendering | song menu", function (hooks) {
 
     await render(
       <template>
-        <ArtistLink @song={{song}} />
-        <SongMenu @id="aaaaaaaaaaa" />
-        <SongMenu @id="bbbbbbbbbbb" />
+        <div data-test-rows>
+          <ArtistLink @song={{song}} />
+          <SongMenu @id="aaaaaaaaaaa" />
+          <SongMenu @id="bbbbbbbbbbb" />
+        </div>
+        <ErrorBar />
       </template>,
     );
-    await click("[data-test-artist-link]");
 
-    assert.dom("[role='alert']").exists({ count: 1 });
+    const rows = document.querySelector<HTMLElement>("[data-test-rows]");
+    const height = rows?.offsetHeight;
+
+    await click("[data-test-artist-link]");
+    await waitFor("[data-test-error-bar]");
+
+    assert.dom("[data-test-error-bar] [role='alert']").includesText("to sign in.");
+    assert.dom("[data-test-rows] [role='alert']").doesNotExist();
+    assert.strictEqual(rows?.offsetHeight, height, "the rows keep their height");
+
+    await click("[data-test-error-bar] button");
+
+    assert.dom("[data-test-error-bar]").doesNotExist();
   });
 });

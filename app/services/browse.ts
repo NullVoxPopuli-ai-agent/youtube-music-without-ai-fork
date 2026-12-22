@@ -1,4 +1,3 @@
-import { tracked } from "@glimmer/tracking";
 import { trackedArray } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 
@@ -21,6 +20,7 @@ import { artistNameOf, isTopicChannel, type Song } from "#utils/youtube.ts";
 
 import type AccountService from "#services/account.ts";
 import type CreditsService from "#services/credits.ts";
+import type ErrorsService from "#services/errors.ts";
 import type LyricsService from "#services/lyrics.ts";
 import type SongsService from "#services/songs.ts";
 import type VersionsService from "#services/versions.ts";
@@ -44,6 +44,7 @@ const PAGES_KEY = "radio-filter/browse-pages";
 export default class BrowseService extends Service {
   @service declare account: AccountService;
   @service declare credits: CreditsService;
+  @service declare errors: ErrorsService;
   @service declare lyrics: LyricsService;
   @service declare songs: SongsService;
   @service declare versions: VersionsService;
@@ -60,11 +61,6 @@ export default class BrowseService extends Service {
    * The " - Topic" channels found by name, so each artist costs the channel search once.
    */
   #topics = new Map<string, string>(readStored<[string, string][]>(TOPICS_KEY) ?? []);
-
-  /**
-   * The last "Go to" of a song, for its error on the menu of that song.
-   */
-  @tracked finding: { id: string; promise: Promise<unknown> } | undefined;
 
   openArtist = (artist: ArtistRef) => {
     this.#open(this.#find(ArtistPage.keyOf(artist)) ?? new ArtistPage(this, artist));
@@ -146,11 +142,11 @@ export default class BrowseService extends Service {
    * Call it from a click: it can open Google's sign-in window.
    */
   goToArtist = (id: string) => {
-    this.finding = { id, promise: this.artistOfSong(id).then(this.openArtist) };
+    this.errors.watch(this.artistOfSong(id).then(this.openArtist));
   };
 
   goToAlbum = (id: string) => {
-    this.finding = { id, promise: this.albumOfSong(id).then(this.openAlbum) };
+    this.errors.watch(this.albumOfSong(id).then(this.openAlbum));
   };
 
   /**
@@ -175,7 +171,7 @@ export default class BrowseService extends Service {
       },
     );
 
-    this.finding = { id, promise };
+    this.errors.watch(promise);
   };
 
   /**

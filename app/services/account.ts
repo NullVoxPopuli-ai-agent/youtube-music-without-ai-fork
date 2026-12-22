@@ -1,5 +1,5 @@
 import { tracked } from "@glimmer/tracking";
-import Service from "@ember/service";
+import Service, { service } from "@ember/service";
 
 import {
   addToPlaylist,
@@ -34,6 +34,7 @@ import {
 import { readSession, writeSession } from "#utils/storage.ts";
 
 import type Owner from "@ember/owner";
+import type ErrorsService from "#services/errors.ts";
 import type { Song } from "#utils/youtube.ts";
 
 const TOKEN_KEY = "radio-filter/token";
@@ -63,6 +64,8 @@ const EARLY_SECONDS = 60;
  * closes. A read with no click, such as a list after a reload, waits until the user signs in.
  */
 export default class AccountService extends Service {
+  @service declare errors: ErrorsService;
+
   @tracked token: string | undefined;
   @tracked signingIn: Promise<void> | undefined;
 
@@ -127,6 +130,7 @@ export default class AccountService extends Service {
     this.#window = window;
     this.signingIn = window;
     window.then(closed, closed);
+    this.errors.watch(window);
   };
 
   async #requestToken() {

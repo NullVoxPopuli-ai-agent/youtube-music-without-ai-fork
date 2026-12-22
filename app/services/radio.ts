@@ -8,6 +8,7 @@ import { readStored, writeStored } from "#utils/storage.ts";
 import { isSongVersion, mixOf } from "#utils/youtube.ts";
 
 import type BlocklistService from "#services/blocklist.ts";
+import type ErrorsService from "#services/errors.ts";
 import type HistoryService from "#services/history.ts";
 import type RatingsService from "#services/ratings.ts";
 import type SkipsService from "#services/skips.ts";
@@ -48,6 +49,7 @@ const CLOCK_MS = 250;
  */
 export default class RadioService extends Service {
   @service declare blocklist: BlocklistService;
+  @service declare errors: ErrorsService;
   @service declare history: HistoryService;
   @service declare skips: SkipsService;
   @service declare ratings: RatingsService;
@@ -86,7 +88,7 @@ export default class RadioService extends Service {
   @tracked reading: Promise<unknown> | undefined;
 
   /**
-   * The last switch between Song and Video, for its error.
+   * The last switch between Song and Video, for its "Finding…" note.
    */
   @tracked switching: Promise<void> | undefined;
   #searching = false;
@@ -306,6 +308,7 @@ export default class RadioService extends Service {
 
     this.#searching = true;
     this.switching = this.#switchTo(version).finally(() => (this.#searching = false));
+    this.errors.watch(this.switching);
   };
 
   async #switchTo(version: Version) {

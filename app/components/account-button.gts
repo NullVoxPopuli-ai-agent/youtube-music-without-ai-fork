@@ -2,11 +2,8 @@ import Component from "@glimmer/component";
 import { service } from "@ember/service";
 
 import { Button } from "nvp.ui/button";
-import { getPromiseState } from "reactiveweb/get-promise-state";
 
-import { SiteText } from "#components/site-link.gts";
 import { LIBRARY_TILES } from "#services/tiles.ts";
-import { messageOf } from "#utils/errors.ts";
 
 import type AccountService from "#services/account.ts";
 import type LibraryService from "#services/library.ts";
@@ -34,7 +31,7 @@ export class AccountButton extends Component {
       await this.account.signingIn;
     } catch {
       /**
-       * The error shows next to the button.
+       * The `ErrorBar` shows the error.
        */
       return;
     }
@@ -49,12 +46,6 @@ export class AccountButton extends Component {
   };
 
   @service declare account: AccountService;
-
-  get error() {
-    const promise = this.account.signingIn;
-
-    return messageOf(promise ? getPromiseState(promise).error : undefined);
-  }
 
   <template>
     {{#if this.account.signedIn}}
@@ -72,9 +63,6 @@ export class AccountButton extends Component {
       <Button @disabled="Google sign-in is not set up for this app yet. See CONTRIBUTING.md.">Sign
         in</Button>
     {{/if}}
-    {{#if this.error}}
-      <span class="error" role="alert"><SiteText @text={{this.error}} /></span>
-    {{/if}}
 
     <style scoped>
       /**
@@ -88,11 +76,6 @@ export class AccountButton extends Component {
         .sign-out {
           display: none;
         }
-      }
-
-      .error {
-        color: var(--color-danger-text);
-        font-size: 0.875rem;
       }
     </style>
   </template>

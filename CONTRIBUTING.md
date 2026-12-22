@@ -120,6 +120,7 @@ The app keeps its own queue, and gives the visible player one song at a time (`l
 - On a wide screen, the tiles are an nvp.ui `TileTree`. The layout is saved under `radio-filter/layout-5`. A tile that opens splits the tile that last had the focus, as in the nvp.ui demos.
 - Now playing always shows. Home and Up next show on the first visit. The header shows and hides every other tile, and a search opens the Search tile.
 - On a narrow screen, the tiles stack in one column.
+- An error of a click, such as a sign-in or a thumbs up, goes to the `errors` service (`errors.watch(promise)`). `ErrorBar` shows it over the tiles, so it moves nothing. An error of a tile's own content shows in that tile.
 - The player box takes the shape of the video, so a vertical video gets a tall box, up to 60% of the screen height. The shape comes from `videos.list` (`player.embedWidth` and `player.embedHeight`), because the IFrame API and oEmbed do not give it. Without a sign-in, a song version gets a square box, because its video is its square cover, and anything else gets 16:9.
 - The tiles move their content in the page, and an iframe that moves loads again. So the YouTube player is outside the tiles, and CSS anchor positioning puts it over the screen of the Now playing tile (`anchor-name: --radio-screen`).
 
