@@ -11,7 +11,8 @@ import { aiLabel } from "#utils/ammit.ts";
 import type SkipsService from "#services/skips.ts";
 
 /**
- * The songs that the radio skipped. Each one can get a thumbs down, or an Undo.
+ * The songs that the radio skipped. Each one can get a thumbs down. A song of a listed artist
+ * can get an Undo. A song skipped for its title has none: the setting is what skips it.
  */
 export class SkipHistory extends Component {
   @service declare skips: SkipsService;
@@ -33,7 +34,9 @@ export class SkipHistory extends Component {
                 </a>
                 <span class="author">
                   <ArtistLink @song={{entry.song}} />
-                  {{#if entry.artist.confidence}}
+                  {{#if (not entry.artist)}}
+                    · nightcore
+                  {{else if entry.artist.confidence}}
                     · on the list as
                     {{aiLabel entry.artist.confidence}}
                   {{/if}}
@@ -42,11 +45,16 @@ export class SkipHistory extends Component {
               {{#if entry.undone}}
                 <Badge @variant="secondary">Undone</Badge>
               {{else}}
-                <Button
-                  @variant="bare"
-                  @tooltip="Not AI: stop skipping this artist"
-                  @onClick={{fn this.skips.undo entry}}
-                >Undo</Button>
+                {{#if entry.artist}}
+                  <Button
+                    @variant="bare"
+                    @tooltip="Not AI: stop skipping this artist"
+                    @onClick={{fn this.skips.undo entry}}
+                  >Undo</Button>
+                {{else}}
+                  {{! Holds the column of Undo, so that the menus line up. }}
+                  <span></span>
+                {{/if}}
                 <SongActions @id={{entry.song.id}} />
               {{/if}}
             </li>

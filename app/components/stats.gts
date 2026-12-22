@@ -50,6 +50,11 @@ export class Stats extends Component {
       if (now - Date.parse(entry.at) < 7 * DAY) lastWeek++;
       if (!first || entry.at < first) first = entry.at;
 
+      /**
+       * A song skipped for its title says nothing about its artist.
+       */
+      if (!entry.artist) continue;
+
       const counted = byArtist.get(entry.artist.id);
 
       if (counted) {
@@ -88,15 +93,17 @@ export class Stats extends Component {
           </div>
         </dl>
 
-        <h3>Most skipped artists</h3>
-        <ol class="artists">
-          {{#each this.stats.topArtists as |top|}}
-            <li>
-              <ArtistLink @artist={{hash name=top.artist.name}} />
-              <span class="muted">{{count top.songs}}</span>
-            </li>
-          {{/each}}
-        </ol>
+        {{#if this.stats.topArtists.length}}
+          <h3>Most skipped artists</h3>
+          <ol class="artists">
+            {{#each this.stats.topArtists as |top|}}
+              <li>
+                <ArtistLink @artist={{hash name=top.artist.name}} />
+                <span class="muted">{{count top.songs}}</span>
+              </li>
+            {{/each}}
+          </ol>
+        {{/if}}
 
         <p class="muted">
           Since

@@ -23,7 +23,7 @@ function date(value: string) {
 }
 
 /**
- * Which artists of the Ammit list the radio skips.
+ * What the radio skips: which artists of the Ammit list, and nightcore.
  */
 export class ListSettings extends Component {
   @service declare blocklist: BlocklistService;
@@ -34,6 +34,10 @@ export class ListSettings extends Component {
 
   change = (event: Event) => {
     this.blocklist.confirmedOnly = (event.target as HTMLSelectElement).value === "confirmed";
+  };
+
+  changeNightcore = (event: Event) => {
+    this.blocklist.setBanNightcore((event.target as HTMLInputElement).checked);
   };
 
   <template>
@@ -68,12 +72,29 @@ export class ListSettings extends Component {
           taken off with Undo.
         {{/if}}
       </p>
+
+      <label class="check">
+        <input
+          type="checkbox"
+          checked={{this.blocklist.banNightcore}}
+          {{on "change" this.changeNightcore}}
+          data-test-ban-nightcore
+        />
+        Skip songs with "nightcore" in the title
+      </label>
     </div>
 
     <style scoped>
       .settings {
         display: grid;
         gap: var(--gap-1);
+      }
+
+      .check {
+        display: flex;
+        align-items: center;
+        gap: var(--gap-1);
+        cursor: pointer;
       }
 
       .about a {

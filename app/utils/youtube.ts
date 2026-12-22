@@ -105,6 +105,13 @@ export function songTitleOf(song: Song): string {
   return parts.length > 1 ? parts.slice(1).join(" - ") : song.title;
 }
 
+/**
+ * Nightcore is a sped-up, higher-pitched copy of a song. Its uploads say so in the title.
+ */
+export function isNightcore(title: string): boolean {
+  return title.normalize("NFKC").toLocaleLowerCase().includes("nightcore");
+}
+
 const TOPIC = /\s+-\s+Topic$/i;
 
 /**
