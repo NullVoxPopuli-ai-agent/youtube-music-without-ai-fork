@@ -16,9 +16,13 @@ export class LastSkipped extends Component {
   get text() {
     const { last } = this;
 
-    return last
-      ? `Last skipped: ${last.song.title} (${[last.artist.name, aiLabel(last.artist.confidence)].filter(Boolean).join(", ")})`
-      : "";
+    if (!last) return "";
+
+    const reason = last.artist
+      ? [last.artist.name, aiLabel(last.artist.confidence)].filter(Boolean).join(", ")
+      : "nightcore";
+
+    return `Last skipped: ${last.song.title} (${reason})`;
   }
 
   open = () => this.tiles.show("skipped");

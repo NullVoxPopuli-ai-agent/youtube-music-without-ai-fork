@@ -158,15 +158,12 @@ export default class RadioService extends Service {
   }
 
   /**
-   * Whether the radio skips this video: by the Ammit list, or by a thumbs down.
+   * Whether the radio skips this video: by the Ammit list, by its title, or by a thumbs down.
    */
   isSkipped(id: string): boolean {
     const song = this.songs.get(id);
 
-    return (
-      (song ? this.blocklist.blockedArtistOf(song) !== undefined : false) ||
-      this.ratings.known(id) === "dislike"
-    );
+    return (song ? this.blocklist.skips(song) : false) || this.ratings.known(id) === "dislike";
   }
 
   /**
@@ -512,10 +509,8 @@ export default class RadioService extends Service {
        */
       if (step !== this.#step) return;
 
-      const blocked = song ? this.blocklist.blockedArtistOf(song) : undefined;
-
-      if (song && blocked) {
-        this.skips.add(song, blocked);
+      if (song && this.blocklist.skips(song)) {
+        this.skips.add(song, this.blocklist.blockedArtistOf(song));
         continue;
       }
 
@@ -626,10 +621,8 @@ export default class RadioService extends Service {
      */
     if (this.index !== index) return;
 
-    const blocked = song ? this.blocklist.blockedArtistOf(song) : undefined;
-
-    if (song && blocked) {
-      this.skips.add(song, blocked);
+    if (song && this.blocklist.skips(song)) {
+      this.skips.add(song, this.blocklist.blockedArtistOf(song));
       this.#advance(index + 1);
 
       return;

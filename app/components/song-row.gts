@@ -54,6 +54,12 @@ export class SongRow extends Component<Signature> {
     return this.artist ? this.radio.blocklist.blocks(this.artist) : false;
   }
 
+  get banned() {
+    const { song } = this;
+
+    return song ? this.radio.blocklist.bansTitleOf(song) : false;
+  }
+
   get disliked() {
     return this.ratings.known(this.args.id) === "dislike";
   }
@@ -63,7 +69,7 @@ export class SongRow extends Component<Signature> {
   }
 
   get skipped() {
-    return this.blocked || this.disliked;
+    return this.blocked || this.banned || this.disliked;
   }
 
   /**
@@ -114,6 +120,8 @@ export class SongRow extends Component<Signature> {
               Skip:
               {{aiLabel this.artist.confidence}}
             </Badge>
+          {{else if this.banned}}
+            <Badge @variant="danger" data-test-banned>Skip: nightcore</Badge>
           {{else if this.disliked}}
             <Badge @variant="danger" data-test-disliked>Skip: you gave a thumbs down</Badge>
           {{else if this.artist}}

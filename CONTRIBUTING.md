@@ -106,6 +106,7 @@ The app keeps its own queue, and gives the visible player one song at a time (`l
 - A song matches when its channel id is on the list. oEmbed gives the channel id of a " - Topic" channel, which most AI artists have.
 - Without a channel id match, the channel name (without " - Topic" or "VEVO") or the part of the title before " - " must equal an artist name on the list. Case and spaces do not count. Only the artists that people listed match by name. Ammit does the same: the names of the artists that a program picked are often handles, which can belong to anyone.
 - The default skips all artists on the list. To skip only the artists that people listed, set `?confirmedOnly=1`. The Settings tile changes it.
+- The radio also skips songs with "nightcore" anywhere in the title, in any case. It is on by default, and the Settings tile turns it off (`radio-filter/ban-nightcore` in `localStorage`). Only the title of the song counts, not the name of the channel, the album or the playlist.
 - The radio also skips songs that the user gave a thumbs down. This browser keeps those ratings, so the radio skips them after a reload too.
 - A "suspected AI" flag changes nothing in the radio. It is a note in the lists.
 - Undo stops the skips for that artist, and takes back a thumbs down of that song.

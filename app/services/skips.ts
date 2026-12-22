@@ -17,7 +17,10 @@ const STORAGE_KEY = "radio-filter/dislikes";
 
 interface StoredSkip {
   song: Song;
-  artist: ListedArtist;
+  /**
+   * The listed artist, or nothing for a song that the radio skipped for its title.
+   */
+  artist?: ListedArtist;
   at: string;
   /**
    * Old entries have `state`, and `"undone"` is the one that still counts.
@@ -33,7 +36,7 @@ export class Skip {
   @tracked undone: boolean;
 
   song: Song;
-  artist: ListedArtist;
+  artist: ListedArtist | undefined;
   at: string;
 
   constructor(stored: StoredSkip) {
@@ -49,7 +52,7 @@ export class Skip {
 }
 
 /**
- * The songs that the radio skipped because of the Ammit list, newest first.
+ * The songs that the radio skipped because of the Ammit list or the title, newest first.
  * Skipping costs no API quota. A dislike on YouTube is a choice of the user, with the thumbs down.
  */
 export default class SkipsService extends Service {
@@ -64,7 +67,7 @@ export default class SkipsService extends Service {
     return this.entries.some((entry) => entry.song.id === id);
   }
 
-  add(song: Song, artist: ListedArtist) {
+  add(song: Song, artist: ListedArtist | undefined) {
     if (this.has(song.id)) return;
 
     this.entries.unshift(new Skip({ song, artist, at: new Date().toISOString() }));
@@ -75,7 +78,7 @@ export default class SkipsService extends Service {
    * Stops the radio from skipping the artist, and takes back a dislike of the song.
    */
   undo = async (entry: Skip) => {
-    this.blocklist.allow(entry.artist);
+    if (entry.artist) this.blocklist.allow(entry.artist);
     entry.undone = true;
     this.#save();
 

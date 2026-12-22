@@ -1,3 +1,4 @@
+import { tracked } from "@glimmer/tracking";
 import { trackedSet } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 
@@ -13,10 +14,12 @@ import {
 } from "#utils/ammit.ts";
 import { PARAMS } from "#utils/params.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
+import { isNightcore } from "#utils/youtube.ts";
 
 import type UrlStateService from "#services/url-state.ts";
 
 const ALLOWED_KEY = "radio-filter/allowed-artists";
+const BAN_NIGHTCORE_KEY = "radio-filter/ban-nightcore";
 
 export interface LoadedList {
   total: number;
@@ -38,7 +41,7 @@ async function load(): Promise<LoadedList> {
 }
 
 /**
- * Which songs the radio skips: songs by an artist on the Ammit list.
+ * Which songs the radio skips: songs by an artist on the Ammit list, and nightcore.
  * The build downloads the list, so each deploy has the list of that day.
  */
 export default class BlocklistService extends Service {
@@ -49,6 +52,11 @@ export default class BlocklistService extends Service {
    * Undo saved an `artistKey` of the name before the app used the Ammit list.
    */
   allowed = trackedSet<string>(readStored<string[]>(ALLOWED_KEY) ?? []);
+
+  /**
+   * Skips songs with "nightcore" in the title, whoever the artist is.
+   */
+  @tracked banNightcore = readStored<boolean>(BAN_NIGHTCORE_KEY) ?? true;
 
   list: Promise<LoadedList> = load();
 
@@ -91,6 +99,25 @@ export default class BlocklistService extends Service {
 
     return artist && this.blocks(artist) ? artist : undefined;
   }
+
+  /**
+   * Whether the title of a video gets it skipped.
+   */
+  bansTitleOf(video: Video): boolean {
+    return this.banNightcore && isNightcore(video.title);
+  }
+
+  /**
+   * Whether the radio skips a video, for its artist or for its title.
+   */
+  skips(video: Video): boolean {
+    return this.blockedArtistOf(video) !== undefined || this.bansTitleOf(video);
+  }
+
+  setBanNightcore = (on: boolean) => {
+    this.banNightcore = on;
+    writeStored(BAN_NIGHTCORE_KEY, on);
+  };
 
   allow(artist: ListedArtist) {
     this.allowed.add(artist.id);

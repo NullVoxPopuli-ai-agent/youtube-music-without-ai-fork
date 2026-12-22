@@ -13,7 +13,8 @@ Open it: https://music.nullvoxpopuli.com
 1. You give it a song that you like.
 2. It plays songs like that song, one after another.
 3. It skips songs by artists on the [Ammit](https://github.com/CappyT/ammit) list. Ammit lists artists that make music with AI.
-4. You can mark songs that sound like AI, and give songs a thumbs down. The radio skips songs with a thumbs down.
+4. It skips nightcore: songs with "nightcore" in the title. You can turn this off in Settings.
+5. You can mark songs that sound like AI, and give songs a thumbs down. The radio skips songs with a thumbs down.
 
 ## How to use it
 
@@ -40,7 +41,7 @@ The buttons at the top show and hide boxes:
 - The clock: History, the songs that played in this browser.
 - The list with an x: the songs that the radio skipped.
 - The bar chart: how many songs the radio skipped, and the artists that it skipped most.
-- The sliders: Settings, which artists of the list the radio skips: "AI" only, or also "Likely AI".
+- The sliders: Settings, which artists of the list the radio skips: "AI" only, or also "Likely AI", and whether it skips nightcore.
 
 Two checkboxes at the top:
 
@@ -96,6 +97,8 @@ The list can be wrong.
 2. Click "Undo".
 
 The radio then plays that artist again. If you gave the song a thumbs down, Undo takes it back.
+
+A song skipped as nightcore has no "Undo". To hear nightcore, open Settings and uncheck the nightcore box.
 
 ## Good to know
 
