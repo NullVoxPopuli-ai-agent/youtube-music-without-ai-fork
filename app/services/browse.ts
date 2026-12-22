@@ -3,7 +3,7 @@ import { trackedArray } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 
 import { creditsOfDescription, type DescribedCredits } from "#utils/credits.ts";
-import { albumOfDescription, type Found, songFromFound, uploadsOf } from "#utils/google.ts";
+import { type Found, songFromFound, uploadsOf } from "#utils/google.ts";
 import { type Lyrics, searchLyrics } from "#utils/lrclib.ts";
 import { findRecording, type RecordingCredits, recordingCredits } from "#utils/musicbrainz.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
@@ -16,7 +16,7 @@ import {
 } from "#utils/youtube.ts";
 
 import type AccountService from "#services/account.ts";
-import type RadioService from "#services/radio.ts";
+import type SongsService from "#services/songs.ts";
 import type VersionsService from "#services/versions.ts";
 
 export interface ArtistRef {
@@ -294,7 +294,7 @@ export class CreditsPage {
   }
 
   get title() {
-    const title = this.#browse.radio.songs.get(this.ref.id)?.title ?? this.ref.title;
+    const title = this.#browse.songs.get(this.ref.id)?.title ?? this.ref.title;
 
     return title ? `Credits: ${title}` : "Song credits";
   }
@@ -367,7 +367,7 @@ export class LyricsPage {
   }
 
   get title() {
-    const title = this.#browse.radio.songs.get(this.ref.id)?.title ?? this.ref.title;
+    const title = this.#browse.songs.get(this.ref.id)?.title ?? this.ref.title;
 
     return title ? `Lyrics: ${title}` : "Lyrics";
   }
@@ -414,7 +414,7 @@ function pageOf(browse: BrowseService, page: StoredPage): BrowsePage {
  */
 export default class BrowseService extends Service {
   @service declare account: AccountService;
-  @service declare radio: RadioService;
+  @service declare songs: SongsService;
   @service declare versions: VersionsService;
 
   /**
@@ -439,9 +439,9 @@ export default class BrowseService extends Service {
   );
 
   /**
-   * The last "Go to" from a menu, for its error.
+   * The last "Go to" of a song, for its error on the menu of that song.
    */
-  @tracked finding: Promise<unknown> | undefined;
+  @tracked finding: { id: string; promise: Promise<unknown> } | undefined;
 
   openArtist = (artist: ArtistRef) => {
     this.#open(this.#find(ArtistPage.keyOf(artist)) ?? new ArtistPage(this, artist));
@@ -455,13 +455,13 @@ export default class BrowseService extends Service {
    * Call it from a click: YouTube's credits can open Google's sign-in window.
    */
   openCredits = (id: string) => {
-    const ref = { id, title: this.radio.songs.get(id)?.title };
+    const ref = { id, title: this.songs.get(id)?.title };
 
     this.#open(this.#find(CreditsPage.keyOf(ref)) ?? new CreditsPage(this, ref));
   };
 
   openLyrics = (id: string) => {
-    const ref = { id, title: this.radio.songs.get(id)?.title };
+    const ref = { id, title: this.songs.get(id)?.title };
 
     this.#open(this.#find(LyricsPage.keyOf(ref)) ?? new LyricsPage(this, ref));
   };
@@ -511,7 +511,7 @@ export default class BrowseService extends Service {
     const songs: Song[] = [];
 
     for (const id of ids) {
-      const song = await this.radio.lookupSong(id);
+      const song = await this.songs.lookup(id);
 
       if (song) songs.push(song);
     }
@@ -523,11 +523,11 @@ export default class BrowseService extends Service {
    * Call it from a click: it can open Google's sign-in window.
    */
   goToArtist = (id: string) => {
-    this.finding = this.artistOfSong(id).then(this.openArtist);
+    this.finding = { id, promise: this.artistOfSong(id).then(this.openArtist) };
   };
 
   goToAlbum = (id: string) => {
-    this.finding = this.albumOfSong(id).then(this.openAlbum);
+    this.finding = { id, promise: this.albumOfSong(id).then(this.openAlbum) };
   };
 
   /**
@@ -537,7 +537,7 @@ export default class BrowseService extends Service {
   openOnYouTubeMusic = (id: string, page: "artist" | "album") => {
     const tab = window.open("about:blank", "_blank");
 
-    this.finding = (page === "artist" ? this.artistOfSong(id) : this.albumOfSong(id)).then(
+    const promise = (page === "artist" ? this.artistOfSong(id) : this.albumOfSong(id)).then(
       (found) => {
         const url =
           "list" in found
@@ -551,6 +551,8 @@ export default class BrowseService extends Service {
         throw error;
       },
     );
+
+    this.finding = { id, promise };
   };
 
   /**
@@ -558,7 +560,7 @@ export default class BrowseService extends Service {
    * A music video needs one call (1 unit) for its channel.
    */
   async artistOfSong(id: string): Promise<ArtistRef> {
-    const song = await this.radio.lookupSong(id);
+    const song = await this.songs.lookup(id);
 
     if (song && isTopicChannel(song.author) && song.channelId) {
       return { name: artistNameOf(song.author), topicId: song.channelId };
@@ -584,13 +586,13 @@ export default class BrowseService extends Service {
   async albumOfSong(id: string): Promise<AlbumRef> {
     await this.account.ensureSignedIn();
 
-    const song = await this.radio.lookupSong(id);
+    const song = await this.songs.lookup(id);
     const songId = song ? await this.versions.songVersionOf(song) : undefined;
 
     if (!songId) throw new Error("YouTube has no album for this song.");
 
     const details = await this.account.videoDetails(songId);
-    const title = details ? albumOfDescription(details.description) : undefined;
+    const title = details ? creditsOfDescription(details.description)?.album : undefined;
 
     if (!details || !title) throw new Error("YouTube has no album for this song.");
 
@@ -622,7 +624,7 @@ export default class BrowseService extends Service {
 
     await this.account.ensureSignedIn();
 
-    const song = await this.radio.lookupSong(id);
+    const song = await this.songs.lookup(id);
     const songId = song ? await this.versions.songVersionOf(song) : undefined;
 
     if (!songId)
@@ -646,7 +648,7 @@ export default class BrowseService extends Service {
    * can be a label's, so the title names the artist then.
    */
   async lyricsOf(id: string): Promise<Lyrics[]> {
-    const song = await this.radio.lookupSong(id);
+    const song = await this.songs.lookup(id);
 
     if (!song) throw new Error("YouTube does not describe this song, so its lyrics are unknown.");
 
@@ -666,7 +668,7 @@ export default class BrowseService extends Service {
     id: string,
     described: DescribedCredits | undefined,
   ): Promise<RecordingCredits | undefined> {
-    const song = await this.radio.lookupSong(id);
+    const song = await this.songs.lookup(id);
     const title = described?.title ?? (song ? songTitleOf(song) : undefined);
     const artist = described?.artists[0] ?? (song ? artistNameOf(song.author) : undefined);
 
@@ -744,7 +746,7 @@ export default class BrowseService extends Service {
     const songs = await this.account.channelSongs(topicId);
 
     if (songs.length) {
-      this.radio.know(songs.map(songFromFound));
+      this.songs.know(songs.map(songFromFound));
 
       return songs.map((song) => song.id);
     }
@@ -760,19 +762,19 @@ export default class BrowseService extends Service {
 
   async #songsOfAlbums(albums: Found[]): Promise<string[]> {
     const lists = await Promise.all(
-      albums.map((album) => this.radio.readList(album.id).catch(() => [])),
+      albums.map((album) => this.songs.readList(album.id).catch(() => [])),
     );
     const ids = Array.from(new Set(lists.flat()));
 
-    this.radio.describe(ids);
+    this.songs.describe(ids);
 
     return ids;
   }
 
   async read(list: string): Promise<string[]> {
-    const ids = await this.radio.readList(list);
+    const ids = await this.songs.readList(list);
 
-    this.radio.describe(ids);
+    this.songs.describe(ids);
 
     return ids;
   }

@@ -14,7 +14,7 @@ import type RadioService from "#services/radio.ts";
 function play(context: TestContext) {
   const radio = context.owner.lookup("service:radio") as RadioService;
 
-  radio.know([
+  radio.songs.know([
     { id: "abcdefghijk", title: "Hold On Tight", author: "aespa - Topic", thumbnail: undefined },
   ]);
   radio.queue = ["abcdefghijk"];

@@ -1,3 +1,8 @@
+interface Host {
+  element: HTMLElement;
+  api: typeof YT;
+}
+
 /**
  * Reads the video ids of a YouTube list with hidden players that never play.
  * The Data API cannot read a mix, and the visible player must keep playing.
@@ -6,25 +11,24 @@
  * read can never be taken for the answer of another.
  */
 export class ListReader {
-  #host: Promise<{ element: HTMLElement; api: typeof YT }>;
-  #resolveHost!: (host: { element: HTMLElement; api: typeof YT }) => void;
+  #host = Promise.withResolvers<Host>();
 
   /**
    * A second read of one list gives the same songs.
    */
   #cache = new Map<string, Promise<string[]>>();
 
-  constructor() {
-    this.#host = new Promise((resolve) => (this.#resolveHost = resolve));
-  }
-
   /**
    * The element that holds the hidden players. Returns what removes them.
+   * After that, a read waits for the next element, because a player outside the page never loads.
    */
   mount(element: HTMLElement, api: typeof YT): () => void {
-    this.#resolveHost({ element, api });
+    this.#host.resolve({ element, api });
 
-    return () => element.replaceChildren();
+    return () => {
+      element.replaceChildren();
+      this.#host = Promise.withResolvers<Host>();
+    };
   }
 
   read(list: string): Promise<string[]> {
@@ -41,7 +45,7 @@ export class ListReader {
   }
 
   async #read(list: string): Promise<string[]> {
-    const { element, api } = await this.#host;
+    const { element, api } = await this.#host.promise;
     const target = document.createElement("div");
 
     element.append(target);

@@ -4,7 +4,7 @@ import Service, { service } from "@ember/service";
 import { type Found, songFromFound } from "#utils/google.ts";
 
 import type AccountService from "#services/account.ts";
-import type RadioService from "#services/radio.ts";
+import type SongsService from "#services/songs.ts";
 
 /**
  * The country of the browser's language, for YouTube's chart: "en-US" is "US".
@@ -20,7 +20,7 @@ function regionOf(language: string): string {
  */
 export default class HomeService extends Service {
   @service declare account: AccountService;
-  @service declare radio: RadioService;
+  @service declare songs: SongsService;
 
   @tracked top: Promise<Found[]> | undefined;
 
@@ -31,7 +31,7 @@ export default class HomeService extends Service {
     if (!this.account.signedIn) return;
 
     this.top = this.account.topMusic(regionOf(navigator.language)).then((songs) => {
-      this.radio.know(songs.map(songFromFound));
+      this.songs.know(songs.map(songFromFound));
 
       return songs;
     });

@@ -281,10 +281,6 @@ export interface SearchResults {
   songs: Found[];
   albums: Found[];
   artists: Found[];
-  /**
-   * Song versions of the first artist, by id, when the search found few.
-   */
-  albumSongs?: string[];
 }
 
 /**
@@ -548,25 +544,6 @@ export async function findTopicChannel(token: string, name: string): Promise<str
   const wanted = `${name} - Topic`.toLocaleLowerCase();
 
   return found.find((channel) => channel.title.toLocaleLowerCase() === wanted)?.channelId;
-}
-
-/**
- * The album of a song version, from its description:
- *
- *   Provided to YouTube by …
- *
- *   Song · Artist
- *
- *   Album
- *
- *   ℗ …
- */
-export function albumOfDescription(description: string): string | undefined {
-  const paragraphs = description.split(/\n\s*\n/).map((paragraph) => paragraph.trim());
-  const at = paragraphs.findIndex((paragraph) => paragraph.includes(" · "));
-  const album = at >= 0 ? paragraphs[at + 1] : undefined;
-
-  return album && !album.startsWith("℗") && !album.includes("\n") ? album : undefined;
 }
 
 /**

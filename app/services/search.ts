@@ -3,19 +3,19 @@ import { trackedSet } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 
 import { artistOfChannel } from "#services/browse.ts";
-import { type SearchKind, type SearchResults, songFromFound } from "#utils/google.ts";
+import { type Found, type SearchKind, type SearchResults, songFromFound } from "#utils/google.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
 import { isTopicChannel } from "#utils/youtube.ts";
 
 import type AccountService from "#services/account.ts";
 import type BrowseService from "#services/browse.ts";
-import type RadioService from "#services/radio.ts";
+import type SongsService from "#services/songs.ts";
 import type TilesService from "#services/tiles.ts";
 
 const KINDS_KEY = "radio-filter/search-kinds";
 
 /**
- * Fewer song versions than this, and the songs of the albums fill in.
+ * Fewer song versions than this, and the tile offers more songs of the artist.
  */
 const FEW_SONGS = 5;
 const VIDEOS_KEY = "radio-filter/search-videos";
@@ -28,12 +28,17 @@ export const SEARCH_KINDS: readonly SearchKind[] = ["track", "artist", "album"];
  */
 export default class SearchService extends Service {
   @service declare account: AccountService;
-  @service declare radio: RadioService;
+  @service declare songs: SongsService;
   @service declare browse: BrowseService;
   @service declare tiles: TilesService;
 
   @tracked query = "";
   @tracked results: Promise<SearchResults> | undefined;
+
+  /**
+   * More songs of the first artist, after a click on "Find more songs".
+   */
+  @tracked more: Promise<string[]> | undefined;
 
   /**
    * What the next search looks for.
@@ -68,34 +73,34 @@ export default class SearchService extends Service {
 
   /**
    * YouTube's search often finds an artist's music videos, and few of its song versions.
-   * Then the songs of the first artist's " - Topic" channel fill in: one channel search to find
-   * that channel (once for each artist), and one search in it (100 units each).
+   * Then the tile offers the songs of the first artist's " - Topic" channel.
    */
-  async #withArtistSongs(results: SearchResults): Promise<SearchResults> {
+  artistForMore(results: SearchResults): Found | undefined {
     const songVersions = results.songs.filter((song) => isTopicChannel(song.channel));
-    const artist = results.artists[0];
 
-    if (songVersions.length >= FEW_SONGS || !artist) return results;
+    return songVersions.length < FEW_SONGS ? results.artists[0] : undefined;
+  }
 
-    try {
-      const topicId = await this.browse.topicOf(
-        artistOfChannel(artist.title, artist.channel, artist.channelId),
-      );
-      const songs = await this.account.channelSongs(topicId);
-      const known = new Set(results.songs.map((song) => song.id));
+  /**
+   * One channel search to find the " - Topic" channel (once for each artist), and one search
+   * in it (100 quota units each), so it runs only from a click.
+   */
+  findMore = (artist: Found, results: SearchResults) => {
+    this.more = this.#songsOf(artist, results);
+  };
 
-      this.radio.know(songs.map(songFromFound));
+  async #songsOf(artist: Found, results: SearchResults): Promise<string[]> {
+    await this.account.ensureSignedIn();
 
-      return {
-        ...results,
-        albumSongs: songs.map((song) => song.id).filter((id) => !known.has(id)),
-      };
-    } catch {
-      /**
-       * The search results stand without the extra songs.
-       */
-      return results;
-    }
+    const topicId = await this.browse.topicOf(
+      artistOfChannel(artist.title, artist.channel, artist.channelId),
+    );
+    const songs = await this.account.channelSongs(topicId);
+    const shown = new Set(results.songs.map((song) => song.id));
+
+    this.songs.know(songs.map(songFromFound));
+
+    return songs.map((song) => song.id).filter((id) => !shown.has(id));
   }
 
   /**
@@ -105,6 +110,7 @@ export default class SearchService extends Service {
     const kinds = SEARCH_KINDS.filter((kind) => this.kinds.has(kind));
 
     this.query = query;
+    this.more = undefined;
     this.tiles.show("search");
 
     if (!query.trim() || kinds.length === 0) {
@@ -117,13 +123,13 @@ export default class SearchService extends Service {
     this.results = this.account
       .ensureSignedIn()
       .then(() => this.account.search(query.trim(), kinds))
-      .then(async (results) => {
+      .then((results) => {
         /**
          * The rows show these songs with no lookup.
          */
-        this.radio.know(results.songs.map(songFromFound));
+        this.songs.know(results.songs.map(songFromFound));
 
-        return kinds.includes("track") ? this.#withArtistSongs(results) : results;
+        return results;
       });
   };
 }

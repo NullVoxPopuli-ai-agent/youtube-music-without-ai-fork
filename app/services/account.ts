@@ -67,6 +67,11 @@ export default class AccountService extends Service {
   @tracked signingIn: Promise<void> | undefined;
 
   /**
+   * The sign-in window that is open now.
+   */
+  #window: Promise<void> | undefined;
+
+  /**
    * A read waits for a sign-in, because the browser opens Google's window only from a click.
    */
   @tracked waitForSignIn: Promise<void> | undefined;
@@ -114,7 +119,14 @@ export default class AccountService extends Service {
    * Opens Google's sign-in window. Call it from a click, or the browser blocks the window.
    */
   signIn = () => {
-    this.signingIn = this.#requestToken();
+    const window = this.#requestToken();
+    const closed = () => {
+      if (this.#window === window) this.#window = undefined;
+    };
+
+    this.#window = window;
+    this.signingIn = window;
+    window.then(closed, closed);
   };
 
   async #requestToken() {
@@ -192,12 +204,16 @@ export default class AccountService extends Service {
   /**
    * Call it from a click: without a sign-in, it opens Google's sign-in window,
    * and the browser allows that window only during a click.
+   *
+   * One click can start several reads, such as the albums, songs and videos of an artist.
+   * They share one window.
    */
   async ensureSignedIn() {
     if (this.liveToken) return;
 
-    this.signIn();
-    await this.signingIn;
+    if (!this.#window) this.signIn();
+
+    await this.#window;
   }
 
   async search(query: string, kinds: SearchKind[]): Promise<SearchResults> {

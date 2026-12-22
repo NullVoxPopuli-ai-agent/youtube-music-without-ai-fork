@@ -59,7 +59,7 @@ export class AccountButton extends Component {
   <template>
     {{#if this.account.signedIn}}
       <span class="sign-out">
-        <Button @variant="bare" @onClick={{this.account.signOut}}>Sign out</Button>
+        <Button @variant="bare" @onClick={{this.library.signOut}}>Sign out</Button>
       </span>
     {{else if this.account.configured}}
       <Button

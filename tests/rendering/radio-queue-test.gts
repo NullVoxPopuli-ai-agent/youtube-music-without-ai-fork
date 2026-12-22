@@ -2,21 +2,32 @@ import { click, render, settled } from "@ember/test-helpers";
 import { module, test } from "qunit";
 import { setupRenderingTest } from "ember-qunit";
 
+import listUrl from "#app/data/ammit-artists.json?url";
 import { NowPlaying } from "#components/now-playing.gts";
 import { SkipHistory } from "#components/skip-history.gts";
 
 import type ApplicationInstance from "@ember/application/instance";
 import type { TestContext } from "@ember/test-helpers";
 import type RadioService from "#services/radio.ts";
+import type SongsService from "#services/songs.ts";
+import type { AmmitList } from "#utils/ammit.ts";
 import type { Song } from "#utils/youtube.ts";
 
 /**
- * "Red Velvet Brass" is a confirmed artist on the Ammit list, without a channel id,
- * so the list finds it by name.
+ * The list changes each day, so the test takes an artist that is on it now: one that people
+ * listed, without a channel id, so that the list finds it by name.
  */
+const LISTED = await fetch(listUrl)
+  .then((response) => response.json() as Promise<AmmitList>)
+  .then((list) =>
+    list.artists.find(([channelId, name, heuristic]) => !channelId && name && !heuristic),
+  );
+
+if (!LISTED) throw new Error("The Ammit list has no confirmed artist without a channel id.");
+
 const SONGS: Song[] = [
   { id: "aaaaaaaaaaa", title: "First", author: "Rick Astley - Topic", thumbnail: undefined },
-  { id: "bbbbbbbbbbb", title: "Listed", author: "Red Velvet Brass - Topic", thumbnail: undefined },
+  { id: "bbbbbbbbbbb", title: "Listed", author: `${LISTED[1]} - Topic`, thumbnail: undefined },
   { id: "ccccccccccc", title: "Third", author: "Rick Astley - Topic", thumbnail: undefined },
   { id: "vvvvvvvvvvv", title: "A video", author: "RickAstleyVEVO", thumbnail: undefined },
   { id: "wwwwwwwwwww", title: "Another video", author: "RickAstleyVEVO", thumbnail: undefined },
@@ -42,7 +53,7 @@ function playerFor(assert: Assert): YT.Player {
 function queue(context: TestContext, assert: Assert, ids: string[], index: number) {
   const radio = context.owner.lookup("service:radio") as RadioService;
 
-  radio.know(SONGS);
+  radio.songs.know(SONGS);
   radio.player = playerFor(assert);
   radio.queue = ids;
   radio.index = index;
@@ -94,17 +105,18 @@ module("Rendering | radio queue", function (hooks) {
   test("Skip passes over a song with a thumbs down", async function (assert) {
     localStorage.setItem("radio-filter/ratings", JSON.stringify([["bbbbbbbbbbb", "dislike"]]));
 
-    const radio = queue(this, assert, ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"], 0);
-
     /**
      * Not by a listed artist, so only the thumbs down skips it.
      */
-    radio.songs.set("bbbbbbbbbbb", {
-      id: "bbbbbbbbbbb",
-      title: "Disliked",
-      author: "Rick Astley - Topic",
-      thumbnail: undefined,
-    });
+    (this.owner.lookup("service:songs") as SongsService).know([
+      {
+        id: "bbbbbbbbbbb",
+        title: "Disliked",
+        author: "Rick Astley - Topic",
+        thumbnail: undefined,
+      },
+    ]);
+    queue(this, assert, ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"], 0);
 
     await render(<template><NowPlaying /></template>);
     await click("[aria-label='Skip']");
@@ -158,11 +170,11 @@ module("Rendering | radio queue", function (hooks) {
   test("after a page load, the song in the URL waits for Play", async function (assert) {
     const radio = this.owner.lookup("service:radio") as RadioService;
 
-    radio.know(SONGS);
+    radio.songs.know(SONGS);
     radio.songsOnly = false;
-    radio.mixReader = {
+    radio.songs.mixReader = {
       read: () => Promise.resolve(["ccccccccccc"]),
-    } as unknown as RadioService["mixReader"];
+    } as unknown as SongsService["mixReader"];
     radio.urlState.replace({ v: "aaaaaaaaaaa" });
 
     await render(<template><NowPlaying /></template>);
@@ -189,5 +201,84 @@ module("Rendering | radio queue", function (hooks) {
     await click("[aria-label='Skip']");
 
     assert.verifySteps(["stop"]);
+  });
+
+  test("a song that the user starts before the player is ready plays right away", async function (assert) {
+    const radio = this.owner.lookup("service:radio") as RadioService;
+
+    radio.songs.know(SONGS);
+    radio.songsOnly = false;
+    radio.songs.mixReader = {
+      read: () => Promise.resolve(["ccccccccccc"]),
+    } as unknown as SongsService["mixReader"];
+
+    radio.start("aaaaaaaaaaa");
+    radio.attach(playerFor(assert));
+    await settled();
+
+    assert.verifySteps(["load aaaaaaaaaaa"]);
+  });
+
+  test("the music stops when a new mix has only songs that the queue already had", async function (assert) {
+    const radio = queue(this, assert, ["aaaaaaaaaaa"], 0);
+    let reads = 0;
+
+    radio.urlState.replace({ v: "aaaaaaaaaaa" });
+    radio.autoplay = true;
+    radio.songs.mixReader = {
+      /**
+       * A new song ends a radio that would read the same mix forever.
+       */
+      read: () => Promise.resolve([++reads > 5 ? "ccccccccccc" : "aaaaaaaaaaa"]),
+    } as unknown as SongsService["mixReader"];
+
+    radio.skip();
+    await settled();
+
+    assert.strictEqual(reads, 1, "the mix is read once");
+    assert.verifySteps(["stop"]);
+  });
+
+  test("a mix that arrives late does not interrupt a song that the user picked", async function (assert) {
+    const radio = queue(this, assert, ["aaaaaaaaaaa", "ccccccccccc"], 1);
+    const mix = Promise.withResolvers<string[]>();
+
+    radio.songsOnly = false;
+    radio.autoplay = true;
+    radio.urlState.replace({ v: "ccccccccccc" });
+    radio.songs.mixReader = { read: () => mix.promise } as unknown as SongsService["mixReader"];
+
+    await radio.blocklist.list;
+    radio.skip();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    radio.playAt(0);
+    mix.resolve(["vvvvvvvvvvv"]);
+    await settled();
+
+    assert.verifySteps(["load aaaaaaaaaaa"]);
+  });
+
+  test("with Songs only, a radio from a music video plays that video, with no search", async function (assert) {
+    const radio = queue(this, assert, [], -1);
+    const { account } = radio.versions;
+
+    radio.songsOnly = true;
+    Object.defineProperty(account, "signedIn", { value: true });
+    account.ratingOf = () => Promise.resolve("none");
+
+    account.searchMusic = () => {
+      assert.step("search");
+
+      return Promise.resolve([]);
+    };
+
+    radio.songs.mixReader = {
+      read: () => Promise.resolve(["ccccccccccc"]),
+    } as unknown as SongsService["mixReader"];
+
+    radio.start("vvvvvvvvvvv");
+    await settled();
+
+    assert.verifySteps(["load vvvvvvvvvvv"]);
   });
 });

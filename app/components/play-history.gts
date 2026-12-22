@@ -4,7 +4,6 @@ import { service } from "@ember/service";
 import { PlayableSong } from "#components/playable-song.gts";
 
 import type HistoryService from "#services/history.ts";
-import type RadioService from "#services/radio.ts";
 
 const times = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 const days = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
@@ -23,7 +22,6 @@ function when(at: string) {
  */
 export class PlayHistory extends Component {
   @service declare history: HistoryService;
-  @service declare radio: RadioService;
 
   <template>
     <div class="history" data-test-history>
