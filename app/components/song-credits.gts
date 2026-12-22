@@ -8,8 +8,8 @@ import { SiteLink, SiteText } from "#components/site-link.gts";
 import { mergeCredits } from "#utils/credits.ts";
 import { messageOf } from "#utils/errors.ts";
 
-import type { CreditsPage } from "#services/browse.ts";
 import type SongsService from "#services/songs.ts";
+import type { CreditsPage } from "#utils/browse-pages.ts";
 
 function errorOf(error: { original?: unknown } | null | undefined, fallback: string) {
   return messageOf(error, fallback);

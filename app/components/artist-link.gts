@@ -1,11 +1,11 @@
 import Component from "@glimmer/component";
 import { service } from "@ember/service";
 
-import { artistOfChannel } from "#services/browse.ts";
+import { artistOfChannel } from "#utils/browse-pages.ts";
 import { artistNameOf } from "#utils/youtube.ts";
 
 import type BrowseService from "#services/browse.ts";
-import type { ArtistRef } from "#services/browse.ts";
+import type { ArtistRef } from "#utils/browse-pages.ts";
 import type { Song } from "#utils/youtube.ts";
 
 interface Signature {

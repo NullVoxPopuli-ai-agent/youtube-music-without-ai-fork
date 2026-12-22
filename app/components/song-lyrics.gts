@@ -10,8 +10,8 @@ import { SiteLink, SiteText } from "#components/site-link.gts";
 import { messageOf } from "#utils/errors.ts";
 import { lineAt, linesOf, pickLyrics } from "#utils/lrclib.ts";
 
-import type { LyricsPage } from "#services/browse.ts";
 import type RadioService from "#services/radio.ts";
+import type { LyricsPage } from "#utils/browse-pages.ts";
 
 /**
  * Lyrics that are timed to a recording longer or shorter than this, in seconds,

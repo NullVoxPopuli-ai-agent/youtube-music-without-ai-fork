@@ -7,7 +7,7 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 import { FoundRow } from "#components/found-row.gts";
 import { PlayableSong } from "#components/playable-song.gts";
 import { SiteLink, SiteText } from "#components/site-link.gts";
-import { artistOfChannel } from "#services/browse.ts";
+import { artistOfChannel } from "#utils/browse-pages.ts";
 import { messageOf } from "#utils/errors.ts";
 import { uploadsOf } from "#utils/google.ts";
 

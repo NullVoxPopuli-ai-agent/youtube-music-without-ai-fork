@@ -14,8 +14,8 @@ import { uploadsOf } from "#utils/google.ts";
 
 import type { TOC } from "@ember/component/template-only";
 import type BrowseService from "#services/browse.ts";
-import type { AlbumPage, ArtistPage } from "#services/browse.ts";
 import type RadioService from "#services/radio.ts";
+import type { AlbumPage, ArtistPage } from "#utils/browse-pages.ts";
 import type { Found } from "#utils/google.ts";
 import type { Song } from "#utils/youtube.ts";
 

@@ -3,7 +3,7 @@ import { module, test } from "qunit";
 import { setupRenderingTest } from "ember-qunit";
 
 import { SongCredits } from "#components/song-credits.gts";
-import { CreditsPage } from "#services/browse.ts";
+import { CreditsPage } from "#utils/browse-pages.ts";
 
 import type BrowseService from "#services/browse.ts";
 
