@@ -1,7 +1,7 @@
 import { module, test } from "qunit";
 
 import { ArtistIndex } from "#utils/ammit.ts";
-import { youTubeIdOf } from "#utils/youtube.ts";
+import { isNightcore, youTubeIdOf } from "#utils/youtube.ts";
 
 const index = new ArtistIndex([
   ["UCvelvetsundown0000000000", "The Velvet Sundown", 0],
@@ -91,5 +91,18 @@ module("Unit | video ids from pasted links", function () {
     assert.strictEqual(youTubeIdOf("youtu.be/dQw4w9WgXcQ"), "dQw4w9WgXcQ");
     assert.strictEqual(youTubeIdOf("dQw4w9WgXcQ"), "dQw4w9WgXcQ");
     assert.strictEqual(youTubeIdOf("not a link"), undefined);
+  });
+});
+
+module("Unit | nightcore titles", function () {
+  test("the word counts anywhere in the title, in any case", function (assert) {
+    assert.true(isNightcore("Nightcore - Angel With A Shotgun"));
+    assert.true(isNightcore("Rockefeller Street [NIGHTCORE]"));
+    assert.true(isNightcore("Bad Boy #nightcore"));
+  });
+
+  test("other titles do not match", function (assert) {
+    assert.false(isNightcore("Midnight Core"));
+    assert.false(isNightcore("Nightcall"));
   });
 });

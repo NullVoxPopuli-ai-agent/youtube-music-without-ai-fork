@@ -3,8 +3,12 @@ import { module, test } from "qunit";
 import { setupRenderingTest } from "ember-qunit";
 
 import listUrl from "#app/data/ammit-artists.json?url";
+import { LastSkipped } from "#components/last-skipped.gts";
+import { ListSettings } from "#components/list-settings.gts";
 import { NowPlaying } from "#components/now-playing.gts";
 import { SkipHistory } from "#components/skip-history.gts";
+import { Stats } from "#components/stats.gts";
+import { UpNext } from "#components/up-next.gts";
 
 import type ApplicationInstance from "@ember/application/instance";
 import type { TestContext } from "@ember/test-helpers";
@@ -29,6 +33,12 @@ const SONGS: Song[] = [
   { id: "aaaaaaaaaaa", title: "First", author: "Rick Astley - Topic", thumbnail: undefined },
   { id: "bbbbbbbbbbb", title: "Listed", author: `${LISTED[1]} - Topic`, thumbnail: undefined },
   { id: "ccccccccccc", title: "Third", author: "Rick Astley - Topic", thumbnail: undefined },
+  {
+    id: "nnnnnnnnnnn",
+    title: "Nightcore - Third",
+    author: "Rick Astley - Topic",
+    thumbnail: undefined,
+  },
   { id: "vvvvvvvvvvv", title: "A video", author: "RickAstleyVEVO", thumbnail: undefined },
   { id: "wwwwwwwwwww", title: "Another video", author: "RickAstleyVEVO", thumbnail: undefined },
 ];
@@ -100,6 +110,59 @@ module("Rendering | radio queue", function (hooks) {
     assert.verifySteps(["load ccccccccccc"]);
     assert.dom("[data-test-now-title]").hasText("Third");
     assert.dom("[data-test-skip='bbbbbbbbbbb']").exists();
+  });
+
+  test("Skip passes over nightcore by default, and logs it with no Undo", async function (assert) {
+    localStorage.removeItem("radio-filter/ban-nightcore");
+    queue(this, assert, ["aaaaaaaaaaa", "nnnnnnnnnnn", "ccccccccccc"], 0);
+
+    await render(
+      <template>
+        <NowPlaying />
+        <UpNext />
+        <SkipHistory />
+        <LastSkipped />
+        <Stats />
+      </template>,
+    );
+
+    assert.dom("[data-test-song='nnnnnnnnnnn'] [data-test-banned]").hasText("Skip: nightcore");
+
+    await click("[aria-label='Skip']");
+
+    assert.verifySteps(["load ccccccccccc"]);
+    assert.dom("[data-test-skip='nnnnnnnnnnn']").includesText("nightcore");
+    assert.dom("[data-test-skip='nnnnnnnnnnn']").doesNotIncludeText("Undo");
+    assert.dom("[data-test-last-skipped]").hasText("Last skipped: Nightcore - Third (nightcore)");
+    assert.dom("[data-test-stat='skipped']").hasText("1");
+    assert.dom("[data-test-stat='artists']").hasText("0");
+  });
+
+  test("with the setting off, nightcore plays, and the choice is saved", async function (assert) {
+    localStorage.removeItem("radio-filter/ban-nightcore");
+    queue(this, assert, ["aaaaaaaaaaa", "nnnnnnnnnnn", "ccccccccccc"], 0);
+
+    await render(
+      <template>
+        <NowPlaying />
+        <ListSettings />
+      </template>,
+    );
+    assert.dom("[data-test-ban-nightcore]").isChecked();
+
+    await click("[data-test-ban-nightcore]");
+    await click("[aria-label='Skip']");
+
+    assert.verifySteps(["load nnnnnnnnnnn"]);
+    assert.strictEqual(localStorage.getItem("radio-filter/ban-nightcore"), "false");
+  });
+
+  test("a saved choice to play nightcore holds", async function (assert) {
+    localStorage.setItem("radio-filter/ban-nightcore", "false");
+
+    await render(<template><ListSettings /></template>);
+
+    assert.dom("[data-test-ban-nightcore]").isNotChecked();
   });
 
   test("Skip passes over a song with a thumbs down", async function (assert) {
