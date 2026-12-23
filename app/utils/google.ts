@@ -665,6 +665,10 @@ export interface Video {
    * Width divided by height, when YouTube knows it.
    */
   aspect: number | undefined;
+  /**
+   * YouTube's "Made for Kids". Only the Data API tells it, so without a sign-in it is `undefined`.
+   */
+  madeForKids: boolean | undefined;
 }
 
 /**
@@ -673,12 +677,12 @@ export interface Video {
 const EMBED_WIDTH = 1000;
 
 /**
- * Up to 50 videos in one call of 1 quota unit: title, channel, and shape.
+ * Up to 50 videos in one call of 1 quota unit: title, channel, shape, and "Made for Kids".
  * A private or deleted video is not in the answer.
  */
 export async function videosById(token: string, ids: readonly string[]): Promise<Video[]> {
   const params = new URLSearchParams({
-    part: "snippet,player",
+    part: "snippet,player,status",
     id: ids.join(","),
     maxWidth: String(EMBED_WIDTH),
     maxResults: "50",
@@ -688,6 +692,7 @@ export async function videosById(token: string, ids: readonly string[]): Promise
       id: string;
       snippet: ApiItem["snippet"];
       player?: { embedWidth?: string | number; embedHeight?: string | number };
+      status?: { madeForKids?: boolean };
     }[];
   }>(token, `${API}/videos?${params}`, "the songs");
 
@@ -704,6 +709,7 @@ export async function videosById(token: string, ids: readonly string[]): Promise
         channelId: item.snippet.channelId,
       },
       aspect: width > 0 && height > 0 ? width / height : undefined,
+      madeForKids: item.status?.madeForKids ?? false,
     };
   });
 }

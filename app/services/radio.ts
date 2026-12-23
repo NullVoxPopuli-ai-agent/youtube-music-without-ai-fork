@@ -170,12 +170,17 @@ export default class RadioService extends Service {
   }
 
   /**
-   * Whether the radio skips this video: by the Ammit list, by its title, or by a thumbs down.
+   * Whether the radio skips this video: by the Ammit list, by its title, because it is Made for
+   * Kids, or by a thumbs down.
    */
   isSkipped(id: string): boolean {
     const song = this.songs.get(id);
 
-    return (song ? this.blocklist.skips(song) : false) || this.ratings.known(id) === "dislike";
+    return (
+      (song ? this.blocklist.skips(song) : false) ||
+      this.songs.isMadeForKids(id) ||
+      this.ratings.known(id) === "dislike"
+    );
   }
 
   /**
@@ -259,9 +264,33 @@ export default class RadioService extends Service {
 
   playAt = (index: number) => {
     this.#cueFirst = false;
-    this.#step++;
-    this.#play(index);
+    void waitForPromise(this.#playPicked(index, ++this.#step));
   };
+
+  /**
+   * Plays the song that the user picked, whatever else the radio would skip it for.
+   */
+  async #playPicked(index: number, step: number) {
+    const id = this.queue[index];
+    const kids = id !== undefined && (await this.#skipsForKids(id));
+
+    if (step !== this.#step) return;
+
+    if (kids) this.#advance(index + 1);
+    else this.#play(index);
+  }
+
+  /**
+   * Whether the video is Made for Kids. If so, it goes to the skip history.
+   */
+  async #skipsForKids(id: string): Promise<boolean> {
+    const kids = await this.songs.checkMadeForKids(id);
+    const song = kids ? await this.songs.lookup(id) : undefined;
+
+    if (song) this.skips.add(song, undefined, { kids });
+
+    return kids;
+  }
 
   /**
    * Plays a song now, and then the queue goes on. A song that is already next in the queue
@@ -327,6 +356,10 @@ export default class RadioService extends Service {
     if (!id || !song || this.versions.versionOf(song) === version) return;
 
     const other = await this.versions.findOther(song, version);
+
+    if (await this.songs.checkMadeForKids(other)) {
+      throw new Error("YouTube marks the other version as made for kids, so the app skips it.");
+    }
 
     /**
      * The player may have moved on during the search.
@@ -526,6 +559,11 @@ export default class RadioService extends Service {
         continue;
       }
 
+      const kids = await this.#skipsForKids(id);
+
+      if (step !== this.#step) return;
+      if (kids) continue;
+
       const chosen = picked && at === index;
 
       if (this.songsOnly && !chosen && song && !isSongVersion(song)) {
@@ -635,6 +673,19 @@ export default class RadioService extends Service {
 
     if (song && this.blocklist.skips(song)) {
       this.skips.add(song, this.blocklist.blockedArtistOf(song));
+      this.#advance(index + 1);
+
+      return;
+    }
+
+    /**
+     * The user signed in after the song loaded, so only now YouTube tells this.
+     */
+    const kids = await this.#skipsForKids(id);
+
+    if (this.index !== index) return;
+
+    if (kids) {
       this.#advance(index + 1);
 
       return;

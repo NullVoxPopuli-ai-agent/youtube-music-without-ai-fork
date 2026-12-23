@@ -19,9 +19,11 @@ const STORAGE_KEY = "radio-filter/dislikes";
 interface StoredSkip {
   song: Song;
   /**
-   * The listed artist, or nothing for a song that the radio skipped for its title.
+   * The listed artist, or nothing for a song that the radio skipped for its title,
+   * or because it is Made for Kids.
    */
   artist?: ListedArtist;
+  kids?: boolean;
   at: string;
   /**
    * Old entries have `state`, and `"undone"` is the one that still counts.
@@ -38,17 +40,32 @@ export class Skip {
 
   song: Song;
   artist: ListedArtist | undefined;
+  kids: boolean;
   at: string;
 
   constructor(stored: StoredSkip) {
     this.song = stored.song;
     this.artist = stored.artist;
+    this.kids = stored.kids ?? false;
     this.at = stored.at;
     this.undone = stored.undone ?? stored.state === "undone";
   }
 
+  /**
+   * Why the radio skipped a song that is not by a listed artist.
+   */
+  get reason() {
+    return this.kids ? "made for kids" : "nightcore";
+  }
+
   toJSON(): StoredSkip {
-    return { song: this.song, artist: this.artist, at: this.at, undone: this.undone };
+    return {
+      song: this.song,
+      artist: this.artist,
+      kids: this.kids,
+      at: this.at,
+      undone: this.undone,
+    };
   }
 }
 
@@ -69,10 +86,10 @@ export default class SkipsService extends Service {
     return this.entries.some((entry) => entry.song.id === id);
   }
 
-  add(song: Song, artist: ListedArtist | undefined) {
+  add(song: Song, artist: ListedArtist | undefined, { kids = false } = {}) {
     if (this.has(song.id)) return;
 
-    this.entries.unshift(new Skip({ song, artist, at: new Date().toISOString() }));
+    this.entries.unshift(new Skip({ song, artist, kids, at: new Date().toISOString() }));
 
     const old = this.entries.findIndex((entry) => !isFresh(entry.at));
 

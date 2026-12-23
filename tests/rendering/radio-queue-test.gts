@@ -188,6 +188,52 @@ module("Rendering | radio queue", function (hooks) {
     assert.verifySteps(["load ccccccccccc"]);
   });
 
+  test("with a sign-in, the radio skips videos that are made for kids, also when picked", async function (assert) {
+    const radio = queue(this, assert, ["aaaaaaaaaaa", "ccccccccccc", "vvvvvvvvvvv"], 0);
+    const { account } = radio.songs;
+
+    radio.songsOnly = false;
+    Object.defineProperty(account, "liveToken", { value: "token" });
+
+    account.videos = (ids) => {
+      assert.step(`ask ${ids.join(" ")}`);
+
+      return Promise.resolve(
+        SONGS.filter(({ id }) => ids.includes(id)).map((song) => ({
+          song,
+          aspect: 1,
+          madeForKids: song.id === "ccccccccccc",
+        })),
+      );
+    };
+
+    await radio.blocklist.list;
+    await render(
+      <template>
+        <NowPlaying />
+        <UpNext />
+        <SkipHistory />
+        <LastSkipped />
+      </template>,
+    );
+    await click("[aria-label='Skip']");
+
+    assert.verifySteps(["ask ccccccccccc", "ask vvvvvvvvvvv", "load vvvvvvvvvvv"]);
+    assert.dom("[data-test-skip='ccccccccccc']").includesText("made for kids");
+    assert.dom("[data-test-last-skipped]").hasText("Last skipped: Third (made for kids)");
+
+    radio.playAt(0);
+    await settled();
+
+    assert.verifySteps(["ask aaaaaaaaaaa", "load aaaaaaaaaaa"]);
+    assert.dom("[data-test-song='ccccccccccc'] [data-test-kids]").hasText("Skip: made for kids");
+
+    radio.playAt(1);
+    await settled();
+
+    assert.verifySteps(["load vvvvvvvvvvv"], "a picked video for kids does not play");
+  });
+
   test("Previous passes over skipped songs", async function (assert) {
     const radio = queue(this, assert, ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"], 2);
 

@@ -12,7 +12,7 @@ import type SkipsService from "#services/skips.ts";
 
 /**
  * The songs that the radio skipped. Each one can get a thumbs down. A song of a listed artist
- * can get an Undo. A song skipped for its title has none: the setting is what skips it.
+ * can get an Undo. A song skipped for its title, or because it is Made for Kids, has none.
  */
 export class SkipHistory extends Component {
   @service declare skips: SkipsService;
@@ -35,7 +35,8 @@ export class SkipHistory extends Component {
                 <span class="author">
                   <ArtistLink @song={{entry.song}} />
                   {{#if (not entry.artist)}}
-                    · nightcore
+                    ·
+                    {{entry.reason}}
                   {{else if entry.artist.confidence}}
                     · on the list as
                     {{aiLabel entry.artist.confidence}}
