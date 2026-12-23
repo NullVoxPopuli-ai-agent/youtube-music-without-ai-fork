@@ -20,7 +20,7 @@ export class LastSkipped extends Component {
 
     const reason = last.artist
       ? [last.artist.name, aiLabel(last.artist.confidence)].filter(Boolean).join(", ")
-      : "nightcore";
+      : last.reason;
 
     return `Last skipped: ${last.song.title} (${reason})`;
   }

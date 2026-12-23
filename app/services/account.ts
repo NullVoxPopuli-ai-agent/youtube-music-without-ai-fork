@@ -8,7 +8,7 @@ import {
   findTopicChannel,
   followedArtists,
   type Found,
-  getRating,
+  getRatings,
   GOOGLE_CLIENT_ID,
   likedSongs,
   listPlaylists,
@@ -272,8 +272,8 @@ export default class AccountService extends Service {
     await this.#withToken((token) => rateVideo(token, id, rating));
   }
 
-  async ratingOf(id: string): Promise<Rating> {
-    return this.#withToken((token) => getRating(token, id));
+  async ratingsOf(ids: readonly string[]): Promise<Map<string, Rating>> {
+    return this.#withToken((token) => getRatings(token, ids));
   }
 
   /**

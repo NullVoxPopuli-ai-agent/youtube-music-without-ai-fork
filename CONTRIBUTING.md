@@ -81,7 +81,7 @@ The app keeps its own queue, and gives the visible player one song at a time (`l
 
 - Albums and playlists come from the Data API (`playlistItems.list`, 1 unit for each 50 songs), with their song details. The app has no API key, because a key in the browser is public. So these reads use the sign-in token. Without a token, a click opens Google's window. A read with no click, such as a list after a reload, waits, and Up next shows "Sign in".
 - The token stays in `sessionStorage` until it runs out, about an hour, so a reload in the same tab keeps the sign-in.
-- Song details and the shape of each video come from `videos.list` (`snippet,player`), 50 songs to a call of 1 unit. The shape is `player.embedWidth` divided by `player.embedHeight`.
+- Song details and the shape of each video come from `videos.list` (`snippet,player,status`), 50 songs to a call of 1 unit. The shape is `player.embedWidth` divided by `player.embedHeight`.
 - The Data API cannot read mixes (`RD…`). A second, hidden player (`app/utils/list-reader.ts`) reads those, and never plays.
 - Without a sign-in, oEmbed gives the song details, with no shape.
 
@@ -109,8 +109,11 @@ The app keeps its own queue, and gives the visible player one song at a time (`l
 - The radio also skips songs with "nightcore" anywhere in the title, in any case. It is on by default, and the Settings tile turns it off (`radio-filter/ban-nightcore` in `localStorage`). Only the title of the song counts, not the name of the channel, the album or the playlist.
 - The radio also skips songs that the user gave a thumbs down. This browser keeps those ratings, so the radio skips them after a reload too.
 - A "suspected AI" flag changes nothing in the radio. It is a note in the lists.
+- The radio also skips videos that are [Made for Kids](https://developers.google.com/youtube/data/guides/made_for_kids_status), because YouTube asks apps to check this before a video plays, and to turn off tracking for those videos. `status` comes in the same `videos.list` call as the song details. That call needs a sign-in, so without one these videos play. The hidden player for mixes does not check.
 - Undo stops the skips for that artist, and takes back a thumbs down of that song.
 - The skipped songs, the history of played songs, the ratings, the flags, the Song/Video pairs, the Undo list, the shown tiles and the tile layout are in `localStorage`.
+- YouTube lets an app keep its data for [30 days](https://developers.google.com/youtube/terms/developer-policies#e.-handling-youtube-data-and-content). `localStorage` has no expiry, so each item from YouTube has the time that it was saved, and the app deletes older items when it opens (`app/utils/fresh-storage.ts`). Ratings renew: each rating call for a song that plays also asks for the 49 oldest ones, for the same 1 unit. The flags have no time, because they are notes of the user.
+- Sign out deletes this data (`app/services/local-data.ts`). A new key with data about songs goes there, in `SignOutDialog`, and in the privacy policy.
 
 ## Colors
 

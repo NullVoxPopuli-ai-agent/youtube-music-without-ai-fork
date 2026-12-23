@@ -88,6 +88,11 @@ export default class CreditsService extends Service {
     return credits;
   }
 
+  clear() {
+    this.#known.clear();
+    writeStored(MUSICBRAINZ_KEY, []);
+  }
+
   #keep(id: string, credits: RecordingCredits | null) {
     const kept = this.#known;
 

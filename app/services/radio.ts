@@ -3,10 +3,12 @@ import { trackedSet } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 import { waitForPromise } from "@ember/test-waiters";
 
+import { readFresh } from "#utils/fresh-storage.ts";
 import { PARAMS } from "#utils/params.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
 import { isSongVersion, mixOf } from "#utils/youtube.ts";
 
+import type Owner from "@ember/owner";
 import type BlocklistService from "#services/blocklist.ts";
 import type ErrorsService from "#services/errors.ts";
 import type HistoryService from "#services/history.ts";
@@ -26,6 +28,7 @@ const PROGRESS_KEY = "radio-filter/progress";
 interface Progress {
   id: string;
   time: number;
+  at: number;
 }
 
 /**
@@ -123,6 +126,15 @@ export default class RadioService extends Service {
    */
   #step = 0;
 
+  constructor(owner: Owner) {
+    super(owner);
+
+    /**
+     * A place that is too old goes away when the app opens, also when no song plays.
+     */
+    readFresh(PROGRESS_KEY);
+  }
+
   get seed(): string | undefined {
     return this.urlState.param(PARAMS.seed);
   }
@@ -158,12 +170,17 @@ export default class RadioService extends Service {
   }
 
   /**
-   * Whether the radio skips this video: by the Ammit list, by its title, or by a thumbs down.
+   * Whether the radio skips this video: by the Ammit list, by its title, because it is Made for
+   * Kids, or by a thumbs down.
    */
   isSkipped(id: string): boolean {
     const song = this.songs.get(id);
 
-    return (song ? this.blocklist.skips(song) : false) || this.ratings.known(id) === "dislike";
+    return (
+      (song ? this.blocklist.skips(song) : false) ||
+      this.songs.isMadeForKids(id) ||
+      this.ratings.known(id) === "dislike"
+    );
   }
 
   /**
@@ -247,9 +264,33 @@ export default class RadioService extends Service {
 
   playAt = (index: number) => {
     this.#cueFirst = false;
-    this.#step++;
-    this.#play(index);
+    void waitForPromise(this.#playPicked(index, ++this.#step));
   };
+
+  /**
+   * Plays the song that the user picked, whatever else the radio would skip it for.
+   */
+  async #playPicked(index: number, step: number) {
+    const id = this.queue[index];
+    const kids = id !== undefined && (await this.#skipsForKids(id));
+
+    if (step !== this.#step) return;
+
+    if (kids) this.#advance(index + 1);
+    else this.#play(index);
+  }
+
+  /**
+   * Whether the video is Made for Kids. If so, it goes to the skip history.
+   */
+  async #skipsForKids(id: string): Promise<boolean> {
+    const kids = await this.songs.checkMadeForKids(id);
+    const song = kids ? await this.songs.lookup(id) : undefined;
+
+    if (song) this.skips.add(song, undefined, { kids });
+
+    return kids;
+  }
 
   /**
    * Plays a song now, and then the queue goes on. A song that is already next in the queue
@@ -316,6 +357,10 @@ export default class RadioService extends Service {
 
     const other = await this.versions.findOther(song, version);
 
+    if (await this.songs.checkMadeForKids(other)) {
+      throw new Error("YouTube marks the other version as made for kids, so the app skips it.");
+    }
+
     /**
      * The player may have moved on during the search.
      */
@@ -329,7 +374,7 @@ export default class RadioService extends Service {
     this.player = player;
 
     const { list, seed } = this;
-    const progress = readStored<Progress>(PROGRESS_KEY);
+    const progress = readFresh<Progress>(PROGRESS_KEY)[0];
 
     /**
      * A reload goes on where the song was, when the URL still names that song.
@@ -514,6 +559,11 @@ export default class RadioService extends Service {
         continue;
       }
 
+      const kids = await this.#skipsForKids(id);
+
+      if (step !== this.#step) return;
+      if (kids) continue;
+
       const chosen = picked && at === index;
 
       if (this.songsOnly && !chosen && song && !isSongVersion(song)) {
@@ -586,7 +636,7 @@ export default class RadioService extends Service {
       this.time = time;
 
       if (second && id && this.state === YT.PlayerState.PLAYING) {
-        writeStored(PROGRESS_KEY, { id, time });
+        writeStored(PROGRESS_KEY, [{ id, time, at: Date.now() }]);
       }
     }
 
@@ -623,6 +673,19 @@ export default class RadioService extends Service {
 
     if (song && this.blocklist.skips(song)) {
       this.skips.add(song, this.blocklist.blockedArtistOf(song));
+      this.#advance(index + 1);
+
+      return;
+    }
+
+    /**
+     * The user signed in after the song loaded, so only now YouTube tells this.
+     */
+    const kids = await this.#skipsForKids(id);
+
+    if (this.index !== index) return;
+
+    if (kids) {
       this.#advance(index + 1);
 
       return;

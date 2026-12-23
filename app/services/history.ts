@@ -1,7 +1,8 @@
 import { trackedArray } from "@ember/reactive/collections";
 import Service from "@ember/service";
 
-import { readStored, writeStored } from "#utils/storage.ts";
+import { isFresh, readFresh } from "#utils/fresh-storage.ts";
+import { writeStored } from "#utils/storage.ts";
 
 import type { Song } from "#utils/youtube.ts";
 
@@ -18,15 +19,18 @@ export interface Played {
 }
 
 /**
- * The songs that played, newest first, in this browser only.
+ * The songs that played in the last 30 days, newest first, in this browser only.
  * Skipped songs are not here: they are in the skip history.
  */
 export default class HistoryService extends Service {
-  entries = trackedArray<Played>(readStored<Played[]>(STORAGE_KEY) ?? []);
+  entries = trackedArray<Played>(readFresh<Played>(STORAGE_KEY));
 
   add(song: Song) {
     this.entries.unshift({ song, at: new Date().toISOString() });
 
+    const old = this.entries.findIndex((entry) => !isFresh(entry.at));
+
+    if (old >= 0) this.entries.length = old;
     if (this.entries.length > MAX_ENTRIES) this.entries.length = MAX_ENTRIES;
 
     writeStored(STORAGE_KEY, this.entries);

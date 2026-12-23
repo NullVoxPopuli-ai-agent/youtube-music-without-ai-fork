@@ -1,4 +1,4 @@
-import { trackedMap } from "@ember/reactive/collections";
+import { trackedMap, trackedSet } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 
 import { isMix, type Video } from "#utils/google.ts";
@@ -39,7 +39,16 @@ export default class SongsService extends Service {
    */
   #aspects = trackedMap<string, number>();
 
-  #lookups = new Map<string, Promise<Video | undefined>>();
+  /**
+   * Videos that YouTube marks as Made for Kids. YouTube asks an app to check this before it plays
+   * a video, and to turn off tracking for these. The radio skips them, so there is none.
+   */
+  #kids = trackedSet<string>();
+
+  /**
+   * `full`: from the Data API. After a sign-in, a lookup from oEmbed runs again.
+   */
+  #lookups = new Map<string, { full: boolean; video: Promise<Video | undefined> }>();
   #waiting: string[] = [];
   #running = 0;
 
@@ -49,6 +58,22 @@ export default class SongsService extends Service {
 
   aspectOf(id: string): number | undefined {
     return this.#aspects.get(id);
+  }
+
+  /**
+   * Whether the app knows that the video is Made for Kids.
+   */
+  isMadeForKids(id: string): boolean {
+    return this.#kids.has(id);
+  }
+
+  /**
+   * Asks YouTube first, when the app does not know yet. Without a sign-in, it cannot ask.
+   */
+  async checkMadeForKids(id: string): Promise<boolean> {
+    if (this.account.liveToken) await this.#videoOf(id);
+
+    return this.isMadeForKids(id);
   }
 
   /**
@@ -94,7 +119,14 @@ export default class SongsService extends Service {
    */
   #queueLookups(ids: readonly string[], replace: boolean) {
     if (this.account.liveToken) {
-      for (const id of ids) void this.lookup(id);
+      for (const id of ids) {
+        void this.lookup(id);
+
+        /**
+         * A song from a playlist or a search has its title, but not whether it is Made for Kids.
+         */
+        if (replace) void this.#videoOf(id);
+      }
 
       return;
     }
@@ -148,20 +180,24 @@ export default class SongsService extends Service {
    * oEmbed does not give the shape.
    */
   async #videoOf(id: string): Promise<Video | undefined> {
+    const full = this.account.liveToken !== undefined;
     let lookup = this.#lookups.get(id);
 
-    if (!lookup) {
+    if (!lookup || (full && !lookup.full)) {
       const fromOEmbed = () =>
-        songOf(id).then((song) => (song ? { song, aspect: undefined } : undefined));
+        songOf(id).then((song) =>
+          song ? { song, aspect: undefined, madeForKids: undefined } : undefined,
+        );
 
-      lookup = this.account.liveToken ? this.#videos.get(id).catch(fromOEmbed) : fromOEmbed();
+      lookup = { full, video: full ? this.#videos.get(id).catch(fromOEmbed) : fromOEmbed() };
       this.#lookups.set(id, lookup);
     }
 
     try {
-      const video = await lookup;
+      const video = await lookup.video;
 
       if (video?.aspect && !this.#aspects.has(id)) this.#aspects.set(id, video.aspect);
+      if (video?.madeForKids) this.#kids.add(id);
 
       return video;
     } catch {
