@@ -2,7 +2,8 @@ import { tracked } from "@glimmer/tracking";
 import { trackedArray } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 
-import { readStored, writeStored } from "#utils/storage.ts";
+import { isFresh, readFresh } from "#utils/fresh-storage.ts";
+import { writeStored } from "#utils/storage.ts";
 
 import type BlocklistService from "#services/blocklist.ts";
 import type RatingsService from "#services/ratings.ts";
@@ -52,7 +53,8 @@ export class Skip {
 }
 
 /**
- * The songs that the radio skipped because of the Ammit list or the title, newest first.
+ * The songs that the radio skipped because of the Ammit list or the title, in the last 30 days,
+ * newest first.
  * Skipping costs no API quota. A dislike on YouTube is a choice of the user, with the thumbs down.
  */
 export default class SkipsService extends Service {
@@ -60,7 +62,7 @@ export default class SkipsService extends Service {
   @service declare ratings: RatingsService;
 
   entries = trackedArray<Skip>(
-    (readStored<StoredSkip[]>(STORAGE_KEY) ?? []).map((stored) => new Skip(stored)),
+    readFresh<StoredSkip>(STORAGE_KEY).map((stored) => new Skip(stored)),
   );
 
   has(id: string) {
@@ -71,6 +73,10 @@ export default class SkipsService extends Service {
     if (this.has(song.id)) return;
 
     this.entries.unshift(new Skip({ song, artist, at: new Date().toISOString() }));
+
+    const old = this.entries.findIndex((entry) => !isFresh(entry.at));
+
+    if (old >= 0) this.entries.length = old;
     this.#save();
   }
 

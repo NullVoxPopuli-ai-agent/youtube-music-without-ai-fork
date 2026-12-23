@@ -17,6 +17,11 @@ export default class FlagsService extends Service {
     return this.#flagged.has(id);
   }
 
+  clear() {
+    this.#flagged.clear();
+    writeStored(STORAGE_KEY, []);
+  }
+
   toggle = (id: string) => {
     if (this.#flagged.has(id)) {
       this.#flagged.delete(id);

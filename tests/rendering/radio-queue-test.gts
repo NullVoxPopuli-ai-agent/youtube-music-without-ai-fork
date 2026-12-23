@@ -15,6 +15,7 @@ import type { TestContext } from "@ember/test-helpers";
 import type RadioService from "#services/radio.ts";
 import type SongsService from "#services/songs.ts";
 import type { AmmitList } from "#utils/ammit.ts";
+import type { Rating } from "#utils/google.ts";
 import type { Song } from "#utils/youtube.ts";
 
 /**
@@ -327,7 +328,7 @@ module("Rendering | radio queue", function (hooks) {
 
     radio.songsOnly = true;
     Object.defineProperty(account, "signedIn", { value: true });
-    account.ratingOf = () => Promise.resolve("none");
+    account.ratingsOf = () => Promise.resolve(new Map<string, Rating>());
 
     account.searchMusic = () => {
       assert.step("search");

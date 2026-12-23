@@ -111,6 +111,8 @@ The app keeps its own queue, and gives the visible player one song at a time (`l
 - A "suspected AI" flag changes nothing in the radio. It is a note in the lists.
 - Undo stops the skips for that artist, and takes back a thumbs down of that song.
 - The skipped songs, the history of played songs, the ratings, the flags, the Song/Video pairs, the Undo list, the shown tiles and the tile layout are in `localStorage`.
+- YouTube lets an app keep its data for [30 days](https://developers.google.com/youtube/terms/developer-policies#e.-handling-youtube-data-and-content). `localStorage` has no expiry, so each item from YouTube has the time that it was saved, and the app deletes older items when it opens (`app/utils/fresh-storage.ts`). Ratings renew: each rating call for a song that plays also asks for the 49 oldest ones, for the same 1 unit. The flags have no time, because they are notes of the user.
+- Sign out deletes this data (`app/services/local-data.ts`). A new key with data about songs goes there, in `SignOutDialog`, and in the privacy policy.
 
 ## Colors
 

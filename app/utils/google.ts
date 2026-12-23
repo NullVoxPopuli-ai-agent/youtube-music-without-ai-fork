@@ -157,17 +157,24 @@ export async function rateVideo(token: string, id: string, rating: Rating): Prom
 }
 
 /**
- * The rating of a video by the signed-in account. It costs 1 quota unit.
+ * The ratings of up to 50 videos by the signed-in account. It costs 1 quota unit.
  */
-export async function getRating(token: string, id: string): Promise<Rating> {
-  const body = await getJson<{ items?: { rating?: string }[] }>(
+export async function getRatings(
+  token: string,
+  ids: readonly string[],
+): Promise<Map<string, Rating>> {
+  const body = await getJson<{ items?: { videoId: string; rating?: string }[] }>(
     token,
-    `${API}/videos/getRating?${new URLSearchParams({ id })}`,
+    `${API}/videos/getRating?${new URLSearchParams({ id: ids.join(",") })}`,
     "the rating",
   );
-  const rating = body.items?.[0]?.rating;
 
-  return rating === "like" || rating === "dislike" ? rating : "none";
+  return new Map(
+    (body.items ?? []).map(({ videoId, rating }) => [
+      videoId,
+      rating === "like" || rating === "dislike" ? rating : "none",
+    ]),
+  );
 }
 
 export interface Playlist {

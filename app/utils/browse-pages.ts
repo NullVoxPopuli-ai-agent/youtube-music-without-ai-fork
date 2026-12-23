@@ -71,11 +71,17 @@ interface LyricsSaved {
   versions: Lyrics[];
 }
 
-export type StoredPage =
+export type StoredPage = {
+  /**
+   * When the tile loaded.
+   */
+  at: number;
+} & (
   | { kind: "artist"; ref: ArtistRef; saved?: ArtistSaved }
   | { kind: "album"; ref: AlbumRef; saved?: AlbumSaved }
   | { kind: "credits"; ref: CreditsRef; saved?: CreditsSaved }
-  | { kind: "lyrics"; ref: LyricsRef; saved?: LyricsSaved };
+  | { kind: "lyrics"; ref: LyricsRef; saved?: LyricsSaved }
+);
 
 function idsOf(songs: readonly Song[]) {
   return songs.map((song) => song.id);
@@ -95,6 +101,7 @@ export class ArtistPage {
   @tracked videos: Promise<string[]> | undefined;
 
   saved: ArtistSaved | undefined;
+  at = Date.now();
 
   /**
    * The saved songs, for the rows to show before the radio looks them up.
@@ -163,6 +170,7 @@ export class ArtistPage {
         songs: await browse.songsOf(await songs),
         videos: videos ? await browse.songsOf(await videos) : undefined,
       };
+      this.at = Date.now();
       browse.save();
     } catch {
       /* The tile shows the error, and the last saved songs stay for the next reload. */
@@ -182,6 +190,7 @@ export class AlbumPage {
   @tracked songs: Promise<string[]> | undefined;
 
   saved: AlbumSaved | undefined;
+  at = Date.now();
 
   /**
    * The saved songs, for the rows to show before the radio looks them up.
@@ -223,6 +232,7 @@ export class AlbumPage {
   async #keep(songs: Promise<string[]>) {
     try {
       this.saved = { songs: await this.#browse.songsOf(await songs) };
+      this.at = Date.now();
       this.#browse.save();
     } catch {
       /* The tile shows the error, and the last saved songs stay for the next reload. */
@@ -247,6 +257,7 @@ export class CreditsPage {
   @tracked musicBrainz: Promise<RecordingCredits | undefined> | undefined;
 
   saved: CreditsSaved | undefined;
+  at = Date.now();
 
   constructor(browse: BrowseService, ref: CreditsRef, saved?: CreditsSaved) {
     this.#browse = browse;
@@ -304,6 +315,7 @@ export class CreditsPage {
       musicBrainz:
         fromMusicBrainz.status === "fulfilled" ? fromMusicBrainz.value : this.saved?.musicBrainz,
     };
+    this.at = Date.now();
     this.#browse.save();
   }
 }
@@ -321,6 +333,7 @@ export class LyricsPage {
   @tracked versions: Promise<Lyrics[]> | undefined;
 
   saved: LyricsSaved | undefined;
+  at = Date.now();
 
   constructor(browse: BrowseService, ref: LyricsRef, saved?: LyricsSaved) {
     this.#browse = browse;
@@ -357,6 +370,7 @@ export class LyricsPage {
   async #keep(versions: Promise<Lyrics[]>) {
     try {
       this.saved = { versions: await versions };
+      this.at = Date.now();
       this.#browse.save();
     } catch {
       /* The tile shows the error, and the last saved lyrics stay for the next reload. */
@@ -366,7 +380,7 @@ export class LyricsPage {
 
 export type BrowsePage = ArtistPage | AlbumPage | CreditsPage | LyricsPage;
 
-export function pageOf(browse: BrowseService, page: StoredPage): BrowsePage {
+function openPage(browse: BrowseService, page: StoredPage): BrowsePage {
   switch (page.kind) {
     case "artist":
       return new ArtistPage(browse, page.ref, page.saved);
@@ -377,4 +391,15 @@ export function pageOf(browse: BrowseService, page: StoredPage): BrowsePage {
     case "lyrics":
       return new LyricsPage(browse, page.ref, page.saved);
   }
+}
+
+/**
+ * A tile as it was before the reload.
+ */
+export function pageOf(browse: BrowseService, stored: StoredPage): BrowsePage {
+  const page = openPage(browse, stored);
+
+  page.at = stored.at;
+
+  return page;
 }

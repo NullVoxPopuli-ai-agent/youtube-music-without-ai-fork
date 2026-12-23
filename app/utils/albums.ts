@@ -1,4 +1,4 @@
-import { readStored, writeStored } from "#utils/storage.ts";
+import { FreshMap } from "#utils/fresh-storage.ts";
 import { cleanTitle } from "#utils/youtube.ts";
 
 import type { AlbumRef } from "#utils/browse-pages.ts";
@@ -42,9 +42,7 @@ const MISS_MS = 24 * 60 * 60 * 1000;
  * The albums of the last songs that the user looked up, and the time of each search that found none.
  */
 export class KnownAlbums {
-  #known = new Map<string, AlbumRef | number>(
-    readStored<[string, AlbumRef | number][]>(STORAGE_KEY) ?? [],
-  );
+  #known = new FreshMap<AlbumRef | number>(STORAGE_KEY, KEPT);
 
   get(id: string): AlbumRef | undefined {
     const known = this.#known.get(id);
@@ -62,23 +60,14 @@ export class KnownAlbums {
   }
 
   set(id: string, album: AlbumRef) {
-    this.#keep(id, album);
+    this.#known.set(id, album);
   }
 
   miss(id: string) {
-    this.#keep(id, Date.now());
+    this.#known.set(id, Date.now());
   }
 
-  #keep(id: string, value: AlbumRef | number) {
-    this.#known.delete(id);
-    this.#known.set(id, value);
-
-    for (const old of this.#known.keys()) {
-      if (this.#known.size <= KEPT) break;
-
-      this.#known.delete(old);
-    }
-
-    writeStored(STORAGE_KEY, Array.from(this.#known));
+  clear() {
+    this.#known.clear();
   }
 }

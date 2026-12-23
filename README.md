@@ -106,6 +106,8 @@ A song skipped as nightcore has no "Undo". To hear nightcore, open Settings and 
 - The skipped songs, the flags and the stats stay in this browser only. Another computer or phone does not see them.
 - The [privacy policy](https://music.nullvoxpopuli.com/privacy) says what the app keeps and what it sends to Google. The app asks you to accept it, and the YouTube Terms of Service, before it starts.
 - "Clear list" deletes the skipped songs and the stats.
+- The history, the skipped songs and the stats go back 30 days, because YouTube does not let apps keep its data for longer.
+- "Sign out" asks first, because it also deletes your history, skipped songs, ratings, flags and mixes from this browser. Your settings stay, and nothing changes on YouTube.
 - The app has its own copy of the Ammit list. Each day, it gets a newer list if Ammit has one.
 - Search, the library, thumbs up and thumbs down work only after somebody sets up Google sign-in. See [CONTRIBUTING.md](CONTRIBUTING.md).
 

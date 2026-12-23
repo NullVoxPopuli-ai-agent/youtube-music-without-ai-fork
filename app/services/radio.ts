@@ -3,10 +3,12 @@ import { trackedSet } from "@ember/reactive/collections";
 import Service, { service } from "@ember/service";
 import { waitForPromise } from "@ember/test-waiters";
 
+import { readFresh } from "#utils/fresh-storage.ts";
 import { PARAMS } from "#utils/params.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
 import { isSongVersion, mixOf } from "#utils/youtube.ts";
 
+import type Owner from "@ember/owner";
 import type BlocklistService from "#services/blocklist.ts";
 import type ErrorsService from "#services/errors.ts";
 import type HistoryService from "#services/history.ts";
@@ -26,6 +28,7 @@ const PROGRESS_KEY = "radio-filter/progress";
 interface Progress {
   id: string;
   time: number;
+  at: number;
 }
 
 /**
@@ -122,6 +125,15 @@ export default class RadioService extends Service {
    * Each move to another song gets a number, so an older move that waits on a lookup stops.
    */
   #step = 0;
+
+  constructor(owner: Owner) {
+    super(owner);
+
+    /**
+     * A place that is too old goes away when the app opens, also when no song plays.
+     */
+    readFresh(PROGRESS_KEY);
+  }
 
   get seed(): string | undefined {
     return this.urlState.param(PARAMS.seed);
@@ -329,7 +341,7 @@ export default class RadioService extends Service {
     this.player = player;
 
     const { list, seed } = this;
-    const progress = readStored<Progress>(PROGRESS_KEY);
+    const progress = readFresh<Progress>(PROGRESS_KEY)[0];
 
     /**
      * A reload goes on where the song was, when the URL still names that song.
@@ -586,7 +598,7 @@ export default class RadioService extends Service {
       this.time = time;
 
       if (second && id && this.state === YT.PlayerState.PLAYING) {
-        writeStored(PROGRESS_KEY, { id, time });
+        writeStored(PROGRESS_KEY, [{ id, time, at: Date.now() }]);
       }
     }
 

@@ -33,8 +33,14 @@ const REPOSITORY = "https://github.com/NullVoxPopuli/youtube-music-without-ai";
     <h2>What the app keeps on your device</h2>
     <p>
       The app keeps these in the storage of your browser: the songs that you played, skipped, rated,
-      or flagged, the artists that you allowed, your settings, and the place in the song that plays.
-      They stay on this device. Other devices do not see them.
+      or flagged, your mixes, the tiles that you opened, the albums, credits, and song versions that
+      it looked up, the artists that you allowed, your settings, and the place in the song that
+      plays. They stay on this device. Other devices do not see them.
+    </p>
+    <p>
+      The app deletes data from
+      <SiteLink @name="YouTube" />
+      after 30 days, or gets it again. It does this when you open the app.
     </p>
     <p>
       When you sign in, the app keeps the sign-in token in the storage of the tab. The token goes
@@ -53,16 +59,34 @@ const REPOSITORY = "https://github.com/NullVoxPopuli/youtube-music-without-ai";
       thumbs down, and to add songs to your playlists. The app changes your account only when you
       click to do so. The data goes from your browser to
       <SiteLink @name="Google" />
-      and back. Nobody else gets it.
+      and back.
     </p>
 
     <h2>Who gets your data</h2>
+    <ul>
+      <li>
+        <SiteLink @name="Google" />
+        and
+        <SiteLink @name="YouTube" />, as described above.
+      </li>
+      <li>
+        <SiteLink @name="MusicBrainz" />
+        gets the title, the artist, and sometimes the album of a song, when you open its credits or
+        go to its album.
+      </li>
+      <li>
+        <SiteLink @name="LRCLIB" />
+        gets the title and the artist of a song, when you open its lyrics.
+      </li>
+    </ul>
     <p>
-      Only
-      <SiteLink @name="Google" />
+      Your browser calls these sites itself, so they also see your IP address.
+      <SiteLink @name="MusicBrainz" />
       and
-      <SiteLink @name="YouTube" />, as described above. The app has no ads and no analytics, and it
-      does not sell or share your data.
+      <SiteLink @name="LRCLIB" />
+      do not get your
+      <SiteLink @name="Google" />
+      account. The app has no ads and no analytics, and it does not sell your data.
     </p>
 
     <h2>How to remove your data</h2>
@@ -74,7 +98,14 @@ const REPOSITORY = "https://github.com/NullVoxPopuli/youtube-music-without-ai";
         <a href={{GOOGLE_PERMISSIONS}} target="_blank" rel="noopener noreferrer">Google permissions
           page</a>.
       </li>
-      <li>To remove the sign-in token, sign out, or close the tab.</li>
+      <li>
+        To remove what the app keeps about your songs, sign out in the app. That deletes the sign-in
+        token, the history, the skipped songs, the ratings, the flags, your mixes, the open tiles of
+        artists, albums, credits, and lyrics, and the saved lookups. It does not delete anything on
+        <SiteLink @name="YouTube" />. Without a sign-in, "Clear history" and "Clear list" delete the
+        history and the skipped songs.
+      </li>
+      <li>To remove only the sign-in token, close the tab.</li>
       <li>To remove everything else, clear the site data for this site in your browser.</li>
     </ul>
 

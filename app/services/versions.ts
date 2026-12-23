@@ -1,7 +1,7 @@
 import Service, { service } from "@ember/service";
 
+import { FreshMap } from "#utils/fresh-storage.ts";
 import { type Found, songFromFound } from "#utils/google.ts";
-import { readStored, writeStored } from "#utils/storage.ts";
 import { artistOf, cleanTitle, isSongVersion, type Song, songTitleOf } from "#utils/youtube.ts";
 
 import type AccountService from "#services/account.ts";
@@ -29,7 +29,11 @@ export default class VersionsService extends Service {
   @service declare account: AccountService;
   @service declare songs: SongsService;
 
-  #pairs = new Map<string, string>(readStored<[string, string][]>(STORAGE_KEY) ?? []);
+  #pairs = new FreshMap<string>(STORAGE_KEY);
+
+  clear() {
+    this.#pairs.clear();
+  }
 
   versionOf(song: Song): Version {
     return isSongVersion(song) ? "song" : "video";
@@ -101,9 +105,10 @@ export default class VersionsService extends Service {
     if (!match) return undefined;
 
     this.songs.know([songFromFound(match)]);
-    this.#pairs.set(song.id, match.id);
-    this.#pairs.set(match.id, song.id);
-    writeStored(STORAGE_KEY, Array.from(this.#pairs));
+    this.#pairs.update([
+      [song.id, match.id],
+      [match.id, song.id],
+    ]);
 
     return match.id;
   }

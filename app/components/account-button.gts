@@ -8,6 +8,7 @@ import { LIBRARY_TILES } from "#services/tiles.ts";
 import type AccountService from "#services/account.ts";
 import type LibraryService from "#services/library.ts";
 import type { LibrarySection } from "#services/library.ts";
+import type LocalDataService from "#services/local-data.ts";
 import type RadioService from "#services/radio.ts";
 import type RatingsService from "#services/ratings.ts";
 import type TilesService from "#services/tiles.ts";
@@ -17,6 +18,7 @@ import type TilesService from "#services/tiles.ts";
  */
 export class AccountButton extends Component {
   @service declare library: LibraryService;
+  @service("local-data") declare localData: LocalDataService;
   @service declare radio: RadioService;
   @service declare ratings: RatingsService;
   @service declare tiles: TilesService;
@@ -50,7 +52,7 @@ export class AccountButton extends Component {
   <template>
     {{#if this.account.signedIn}}
       <span class="sign-out">
-        <Button @variant="bare" @onClick={{this.library.signOut}}>Sign out</Button>
+        <Button @variant="bare" @onClick={{this.localData.askToSignOut}}>Sign out</Button>
       </span>
     {{else if this.account.configured}}
       <Button

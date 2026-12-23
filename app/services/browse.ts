@@ -15,9 +15,10 @@ import {
   type StoredPage,
 } from "#utils/browse-pages.ts";
 import { creditsOfDescription } from "#utils/credits.ts";
+import { FreshMap, readFresh } from "#utils/fresh-storage.ts";
 import { type Found, songFromFound, type VideoDetails } from "#utils/google.ts";
 import { findReleases, youTubeMusicChannelOf } from "#utils/musicbrainz.ts";
-import { readStored, writeStored } from "#utils/storage.ts";
+import { writeStored } from "#utils/storage.ts";
 import {
   artistNameOf,
   artistOf,
@@ -73,10 +74,11 @@ export default class BrowseService extends Service {
 
   /**
    * The open Artist, Album, Song credits, and Lyrics tiles, in the order that they opened, which is also
-   * their order in the saved layout. A reload keeps them with what they showed.
+   * their order in the saved layout. A reload keeps them with what they showed,
+   * for 30 days after they loaded.
    */
   pages = trackedArray<BrowsePage>(
-    (readStored<StoredPage[]>(PAGES_KEY) ?? []).map((page) => pageOf(this, page)),
+    readFresh<StoredPage>(PAGES_KEY).map((page) => pageOf(this, page)),
   );
 
   #albums = new KnownAlbums();
@@ -84,7 +86,7 @@ export default class BrowseService extends Service {
   /**
    * The " - Topic" channels found by name, so each artist costs the channel search once.
    */
-  #topics = new Map<string, string>(readStored<[string, string][]>(TOPICS_KEY) ?? []);
+  #topics = new FreshMap<string>(TOPICS_KEY);
 
   openArtist = (artist: ArtistRef) => {
     this.#open(this.#find(ArtistPage.keyOf(artist)) ?? new ArtistPage(this, artist));
@@ -116,6 +118,16 @@ export default class BrowseService extends Service {
     this.save();
   };
 
+  /**
+   * Closes the tiles, and forgets the albums and the channels.
+   */
+  clear() {
+    this.pages.length = 0;
+    this.save();
+    this.#albums.clear();
+    this.#topics.clear();
+  }
+
   #find(key: string) {
     return this.pages.find((page) => page.key === key);
   }
@@ -142,7 +154,12 @@ export default class BrowseService extends Service {
   save() {
     writeStored(
       PAGES_KEY,
-      this.pages.map((page) => ({ kind: page.kind, ref: page.ref, saved: page.saved })),
+      this.pages.map((page) => ({
+        kind: page.kind,
+        ref: page.ref,
+        saved: page.saved,
+        at: page.at,
+      })),
     );
   }
 
@@ -388,7 +405,6 @@ export default class BrowseService extends Service {
 
   #keepTopic(key: string, topicId: string) {
     this.#topics.set(key, topicId);
-    writeStored(TOPICS_KEY, Array.from(this.#topics));
   }
 
   /**
