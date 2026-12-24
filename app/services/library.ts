@@ -5,6 +5,7 @@ import { type Found, type Playlist, songFromFound } from "#utils/google.ts";
 
 import type AccountService from "#services/account.ts";
 import type SongsService from "#services/songs.ts";
+import type TilesService from "#services/tiles.ts";
 
 export type LibrarySection = "playlists" | "liked" | "artists";
 
@@ -15,6 +16,7 @@ export type LibrarySection = "playlists" | "liked" | "artists";
 export default class LibraryService extends Service {
   @service declare account: AccountService;
   @service declare songs: SongsService;
+  @service declare tiles: TilesService;
 
   @tracked playlists: Promise<Playlist[]> | undefined;
   @tracked liked: Promise<Found[]> | undefined;
@@ -62,5 +64,14 @@ export default class LibraryService extends Service {
   signInAndLoad = async (section: LibrarySection) => {
     await this.account.ensureSignedIn();
     this.load(section);
+  };
+
+  /**
+   * Shows the tile of a section, and loads its list. Call it from a click: without a sign-in,
+   * it opens Google's sign-in window first.
+   */
+  open = async (section: LibrarySection) => {
+    this.tiles.show(section);
+    await this.signInAndLoad(section);
   };
 }

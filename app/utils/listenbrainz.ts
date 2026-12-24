@@ -85,3 +85,72 @@ export async function similarRecordings(seed: {
 
   return similarIn((await response.json()) as ApiSimilar[], seed);
 }
+
+const STATS = "https://api.listenbrainz.org/1/stats/sitewide/recordings";
+
+/**
+ * More than a shelf shows, because a song can be in the list once for each of its releases.
+ */
+const POPULAR_COUNT = 50;
+
+export interface ApiPopular {
+  track_name: string;
+  artist_name: string;
+  release_name?: string | null;
+  caa_id?: number | null;
+  caa_release_mbid?: string | null;
+  listen_count: number;
+}
+
+export interface PopularSong {
+  title: string;
+  artist: string;
+  /**
+   * The release's front cover on the Cover Art Archive.
+   */
+  cover?: string;
+}
+
+/**
+ * The most played songs, each once, as ListenBrainz ranks them.
+ */
+export function popularIn(rows: readonly ApiPopular[]): PopularSong[] {
+  const seen = new Set<string>();
+  const songs: PopularSong[] = [];
+
+  for (const row of rows) {
+    const key = keyOf(row.track_name, row.artist_name);
+
+    if (seen.has(key)) continue;
+
+    seen.add(key);
+    songs.push({
+      title: row.track_name,
+      artist: row.artist_name,
+      cover:
+        row.caa_id && row.caa_release_mbid
+          ? `https://coverartarchive.org/release/${row.caa_release_mbid}/${row.caa_id}-250.jpg`
+          : undefined,
+    });
+  }
+
+  return songs;
+}
+
+/**
+ * The songs that ListenBrainz users played most this week. It needs no key.
+ */
+export async function popularRecordings(): Promise<PopularSong[]> {
+  const params = new URLSearchParams({ range: "week", count: String(POPULAR_COUNT) });
+  const response = await fetch(`${STATS}?${params}`, {
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  }).catch(() => {
+    throw new Error("ListenBrainz did not answer. Check the network connection.");
+  });
+
+  if (!response.ok) throw new Error(`ListenBrainz did not answer (${response.status}).`);
+
+  const body = (await response.json()) as { payload: { recordings: ApiPopular[] } };
+
+  return popularIn(body.payload.recordings);
+}

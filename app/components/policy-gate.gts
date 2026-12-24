@@ -6,13 +6,20 @@ import { Button } from "nvp.ui/button";
 
 import { SiteLink } from "#components/site-link.gts";
 
+import type HomeService from "#services/home.ts";
 import type PolicyService from "#services/policy.ts";
 
 /**
  * Shows the app only after the user accepts the privacy policy and the YouTube Terms of Service.
  */
 export class PolicyGate extends Component<{ Blocks: { default: [] } }> {
+  @service declare home: HomeService;
   @service declare policy: PolicyService;
+
+  accept = () => {
+    this.policy.accept();
+    this.home.loadDiscover();
+  };
 
   <template>
     {{#if this.policy.accepted}}
@@ -33,7 +40,7 @@ export class PolicyGate extends Component<{ Blocks: { default: [] } }> {
             rel="noopener noreferrer"
           >YouTube Terms of Service</a>.
         </p>
-        <Button @variant="primary" @onClick={{this.policy.accept}} data-test-accept-policy>
+        <Button @variant="primary" @onClick={{this.accept}} data-test-accept-policy>
           Accept
         </Button>
       </main>
