@@ -2,15 +2,9 @@ import Component from "@glimmer/component";
 import { tracked } from "@glimmer/tracking";
 import { service } from "@ember/service";
 
+import { clock } from "#utils/clock.ts";
+
 import type RadioService from "#services/radio.ts";
-
-function clock(seconds: number) {
-  const whole = Math.max(0, Math.floor(seconds));
-  const minutes = Math.floor(whole / 60);
-  const rest = String(whole % 60).padStart(2, "0");
-
-  return `${minutes}:${rest}`;
-}
 
 /**
  * The time of the song that plays, with a bar that seeks.

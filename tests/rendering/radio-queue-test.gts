@@ -203,6 +203,7 @@ module("Rendering | radio queue", function (hooks) {
           song,
           aspect: 1,
           madeForKids: song.id === "ccccccccccc",
+          duration: undefined,
         })),
       );
     };

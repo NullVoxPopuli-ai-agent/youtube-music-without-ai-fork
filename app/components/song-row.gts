@@ -25,6 +25,10 @@ interface Signature {
      * Controls at the end of the row.
      */
     default: [skipped: boolean];
+    /**
+     * Over the cover image, such as a play button.
+     */
+    cover: [skipped: boolean];
   };
 }
 
@@ -102,11 +106,14 @@ export class SongRow extends Component<Signature> {
       data-flagged={{if this.flagged "flagged"}}
       ...attributes
     >
-      {{#if this.song.thumbnail}}
-        <img class="thumb" src={{this.song.thumbnail}} alt="" loading="lazy" />
-      {{else}}
-        <span class="thumb"></span>
-      {{/if}}
+      <span class="cover">
+        {{#if this.song.thumbnail}}
+          <img class="thumb" src={{this.song.thumbnail}} alt="" loading="lazy" />
+        {{else}}
+          <span class="thumb"></span>
+        {{/if}}
+        {{yield this.skipped to="cover"}}
+      </span>
 
       <span class="text">
         {{#if this.song}}
@@ -172,6 +179,11 @@ export class SongRow extends Component<Signature> {
 
       .row[data-blocked] .title {
         text-decoration: line-through;
+      }
+
+      .cover {
+        position: relative;
+        display: block;
       }
 
       .thumb {

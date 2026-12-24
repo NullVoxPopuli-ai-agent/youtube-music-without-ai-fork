@@ -669,6 +669,24 @@ export interface Video {
    * YouTube's "Made for Kids". Only the Data API tells it, so without a sign-in it is `undefined`.
    */
   madeForKids: boolean | undefined;
+  /**
+   * The length in seconds. Only the Data API tells it.
+   */
+  duration: number | undefined;
+}
+
+/**
+ * Seconds from an ISO 8601 duration such as "PT1H2M3S". A live stream has "P0D".
+ */
+export function secondsOf(duration: string | undefined): number | undefined {
+  const match = duration?.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+
+  if (!match) return undefined;
+
+  const [, days = 0, hours = 0, minutes = 0, seconds = 0] = match.map(Number);
+  const total = ((days * 24 + hours) * 60 + minutes) * 60 + seconds;
+
+  return total > 0 ? total : undefined;
 }
 
 /**
@@ -677,12 +695,12 @@ export interface Video {
 const EMBED_WIDTH = 1000;
 
 /**
- * Up to 50 videos in one call of 1 quota unit: title, channel, shape, and "Made for Kids".
+ * Up to 50 videos in one call of 1 quota unit: title, channel, shape, length, and "Made for Kids".
  * A private or deleted video is not in the answer.
  */
 export async function videosById(token: string, ids: readonly string[]): Promise<Video[]> {
   const params = new URLSearchParams({
-    part: "snippet,player,status",
+    part: "snippet,contentDetails,player,status",
     id: ids.join(","),
     maxWidth: String(EMBED_WIDTH),
     maxResults: "50",
@@ -693,6 +711,7 @@ export async function videosById(token: string, ids: readonly string[]): Promise
       snippet: ApiItem["snippet"];
       player?: { embedWidth?: string | number; embedHeight?: string | number };
       status?: { madeForKids?: boolean };
+      contentDetails?: { duration?: string };
     }[];
   }>(token, `${API}/videos?${params}`, "the songs");
 
@@ -710,6 +729,7 @@ export async function videosById(token: string, ids: readonly string[]): Promise
       },
       aspect: width > 0 && height > 0 ? width / height : undefined,
       madeForKids: item.status?.madeForKids ?? false,
+      duration: secondsOf(item.contentDetails?.duration),
     };
   });
 }
