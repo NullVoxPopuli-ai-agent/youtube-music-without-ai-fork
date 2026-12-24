@@ -6,6 +6,7 @@ import listUrl from "#app/data/ammit-artists.json?url";
 import { LastSkipped } from "#components/last-skipped.gts";
 import { ListSettings } from "#components/list-settings.gts";
 import { NowPlaying } from "#components/now-playing.gts";
+import { PlayHistory } from "#components/play-history.gts";
 import { SkipHistory } from "#components/skip-history.gts";
 import { Stats } from "#components/stats.gts";
 import { UpNext } from "#components/up-next.gts";
@@ -70,6 +71,42 @@ function queue(context: TestContext, assert: Assert, ids: string[], index: numbe
   radio.index = index;
 
   return radio;
+}
+
+/**
+ * The player plays the song through these times, as its clock would read them, then pauses.
+ * The YouTube IFrame API does not load in tests, so its states stand in.
+ */
+async function listen(radio: RadioService, times: number[]) {
+  const global = window as unknown as { YT?: unknown };
+  const added = !global.YT;
+  const PLAYING = 1;
+  const PAUSED = 2;
+
+  if (added) global.YT = { PlayerState: { PLAYING, PAUSED, BUFFERING: 3, ENDED: 0 } };
+
+  try {
+    for (const time of times) {
+      radio.onStateChange({
+        data: PLAYING,
+        target: { getCurrentTime: () => time, getDuration: () => 200 },
+      } as unknown as YT.OnStateChangeEvent);
+      await settled();
+    }
+
+    radio.onStateChange({
+      data: PAUSED,
+      target: { getCurrentTime: () => times.at(-1) ?? 0, getDuration: () => 200 },
+    } as unknown as YT.OnStateChangeEvent);
+  } finally {
+    /**
+     * The rendered player reads the state, so it goes back before the stand-in goes away.
+     */
+    radio.state = undefined;
+    await settled();
+
+    if (added) delete global.YT;
+  }
 }
 
 module("Rendering | radio queue", function (hooks) {
@@ -269,40 +306,49 @@ module("Rendering | radio queue", function (hooks) {
     assert.verifySteps(["load ccccccccccc"]);
     assert.strictEqual(localStorage.getItem("radio-filter/ban-kids"), "false");
 
-    /**
-     * The YouTube IFrame API does not load in tests, so its states stand in, as the player
-     * would send them.
-     */
-    const global = window as unknown as { YT?: unknown };
-    const added = !global.YT;
-    const PLAYING = 1;
-
-    if (added) global.YT = { PlayerState: { PLAYING, PAUSED: 2, BUFFERING: 3, ENDED: 0 } };
-
-    try {
-      radio.onStateChange({
-        data: PLAYING,
-        target: { getCurrentTime: () => 0, getDuration: () => 0 },
-      } as unknown as YT.OnStateChangeEvent);
-      await settled();
-      radio.onStateChange({
-        data: 2,
-        target: { getCurrentTime: () => 0, getDuration: () => 0 },
-      } as unknown as YT.OnStateChangeEvent);
-    } finally {
-      /**
-       * The rendered player reads the state, so it goes back before the stand-in goes away.
-       */
-      radio.state = undefined;
-      await settled();
-
-      if (added) delete global.YT;
-    }
+    await listen(radio, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
 
     assert.notOk(
       radio.history.entries.some((entry) => entry.song.id === "ccccccccccc"),
       "the history does not keep it",
     );
+  });
+
+  test("a song goes to the history after 15 seconds of listening, and a seek does not count", async function (assert) {
+    const radio = queue(this, assert, ["aaaaaaaaaaa", "ccccccccccc"], 0);
+    const played = () => radio.history.entries.map((entry) => entry.song.id);
+
+    await radio.blocklist.list;
+    await listen(radio, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+
+    assert.deepEqual(played(), [], "14 seconds are not enough");
+
+    await listen(radio, [14, 15]);
+
+    assert.deepEqual(played(), ["aaaaaaaaaaa"]);
+
+    radio.index = 1;
+    await listen(radio, [0, 1, 120, 121]);
+
+    assert.deepEqual(played(), ["aaaaaaaaaaa"], "a seek to 2:00 is not listening");
+  });
+
+  test("Remove from history removes every play of the song", async function (assert) {
+    const radio = queue(this, assert, [], -1);
+    const [first, second] = SONGS as [Song, Song];
+    const at = new Date().toISOString();
+
+    radio.history.entries.push({ song: first, at }, { song: second, at }, { song: first, at });
+
+    await render(<template><PlayHistory /></template>);
+    await click(`[data-test-song-menu='${first.id}']`);
+    await click("[data-test-remove-from-history]");
+
+    assert.deepEqual(
+      radio.history.entries.map((entry) => entry.song.id),
+      [second.id],
+    );
+    assert.dom(`[data-test-song='${first.id}']`).doesNotExist();
   });
 
   test("Previous passes over skipped songs", async function (assert) {

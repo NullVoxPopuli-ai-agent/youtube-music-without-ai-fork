@@ -6,7 +6,7 @@ import { waitForPromise } from "@ember/test-waiters";
 import { readFresh } from "#utils/fresh-storage.ts";
 import { PARAMS } from "#utils/params.ts";
 import { readStored, writeStored } from "#utils/storage.ts";
-import { isSongVersion, mixOf } from "#utils/youtube.ts";
+import { isSongVersion, mixOf, type Song } from "#utils/youtube.ts";
 
 import type Owner from "@ember/owner";
 import type BlocklistService from "#services/blocklist.ts";
@@ -36,6 +36,17 @@ interface Progress {
  * synced lyrics to change within a quarter second. The IFrame API has no event for the time.
  */
 const CLOCK_MS = 250;
+
+/**
+ * A song goes to the history after this much listening, so songs that the user skips
+ * right away do not count as played.
+ */
+export const LISTENED_SECONDS = 15;
+
+/**
+ * A larger step of the time is a seek, not listening.
+ */
+const MAX_TICK_SECONDS = 2;
 
 /**
  * The radio: YouTube's embedded player, minus the songs that the block list has.
@@ -103,6 +114,16 @@ export default class RadioService extends Service {
 
   #lastPlayed: string | undefined;
   #lastRecorded: string | undefined;
+
+  /**
+   * The song that goes to the history once it has played long enough, after its checks passed.
+   */
+  #toRecord: Song | undefined;
+
+  /**
+   * How long the current song has played, without seeks.
+   */
+  #listened = { id: undefined as string | undefined, seconds: 0 };
 
   /**
    * Where a song was before a reload.
@@ -648,11 +669,14 @@ export default class RadioService extends Service {
     if (time !== this.time) {
       const second = Math.floor(time) !== Math.floor(this.time);
       const id = this.current;
+      const before = this.time;
 
       this.time = time;
 
-      if (second && id && this.state === YT.PlayerState.PLAYING) {
-        writeStored(PROGRESS_KEY, [{ id, time, at: Date.now() }]);
+      if (id && this.state === YT.PlayerState.PLAYING) {
+        this.#listen(id, before, time);
+
+        if (second) writeStored(PROGRESS_KEY, [{ id, time, at: Date.now() }]);
       }
     }
 
@@ -713,8 +737,32 @@ export default class RadioService extends Service {
      * YouTube asks apps not to track videos that are Made for Kids, so the history leaves them out.
      */
     if (song && this.#lastRecorded !== id && !this.songs.isMadeForKids(id)) {
-      this.#lastRecorded = id;
-      this.history.add(song);
+      this.#toRecord = song;
+      this.#recordIfListened();
     }
+  }
+
+  /**
+   * Adds the time that played since the last read. A jump, such as a seek, does not count.
+   */
+  #listen(id: string, from: number, to: number) {
+    if (this.#listened.id !== id) this.#listened = { id, seconds: 0 };
+
+    const step = to - from;
+
+    if (step > 0 && step < MAX_TICK_SECONDS) this.#listened.seconds += step;
+
+    this.#recordIfListened();
+  }
+
+  #recordIfListened() {
+    const song = this.#toRecord;
+
+    if (!song || song.id !== this.current) return;
+    if (this.#listened.id !== song.id || this.#listened.seconds < LISTENED_SECONDS) return;
+
+    this.#toRecord = undefined;
+    this.#lastRecorded = song.id;
+    this.history.add(song);
   }
 }

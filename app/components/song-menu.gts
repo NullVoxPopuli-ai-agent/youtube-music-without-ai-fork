@@ -12,6 +12,7 @@ import type AccountService from "#services/account.ts";
 import type BrowseService from "#services/browse.ts";
 import type ErrorsService from "#services/errors.ts";
 import type FlagsService from "#services/flags.ts";
+import type HistoryService from "#services/history.ts";
 import type PlaylistsService from "#services/playlists.ts";
 import type RadioService from "#services/radio.ts";
 import type RatingsService from "#services/ratings.ts";
@@ -37,6 +38,7 @@ export class SongMenu extends Component<Signature> {
   @service declare account: AccountService;
   @service declare errors: ErrorsService;
   @service declare flags: FlagsService;
+  @service declare history: HistoryService;
   @service declare playlists: PlaylistsService;
   @service declare ratings: RatingsService;
   @service declare radio: RadioService;
@@ -133,6 +135,10 @@ export class SongMenu extends Component<Signature> {
         <items.Item @onSelect={{this.toggleFlag}}>
           {{if this.flagged "Remove the suspected AI flag" "Flag as suspected AI"}}
         </items.Item>
+        {{#if (this.history.has @id)}}
+          <items.Item @onSelect={{fn this.history.remove @id}} data-test-remove-from-history>Remove
+            from history</items.Item>
+        {{/if}}
         <items.Separator />
         {{#if this.account.configured}}
           <items.Item @onSelect={{this.addToPlaylist}} data-test-add-to-playlist>
