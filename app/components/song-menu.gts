@@ -151,6 +151,9 @@ export class SongMenu extends Component<Signature> {
         <items.Item @onSelect={{fn this.browse.openLyrics @id}} data-test-lyrics-item>
           Lyrics
         </items.Item>
+        <items.Item @onSelect={{fn this.browse.openSimilar @id}} data-test-similar-item>
+          Similar songs
+        </items.Item>
         <items.Separator />
         <div class="group" role="presentation">On YouTube Music</div>
         <items.LinkItem
