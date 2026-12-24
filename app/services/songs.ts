@@ -46,6 +46,11 @@ export default class SongsService extends Service {
   #kids = trackedSet<string>();
 
   /**
+   * Length in seconds, from the Data API.
+   */
+  #durations = trackedMap<string, number>();
+
+  /**
    * `full`: from the Data API. After a sign-in, a lookup from oEmbed runs again.
    */
   #lookups = new Map<string, { full: boolean; video: Promise<Video | undefined> }>();
@@ -58,6 +63,10 @@ export default class SongsService extends Service {
 
   aspectOf(id: string): number | undefined {
     return this.#aspects.get(id);
+  }
+
+  durationOf(id: string): number | undefined {
+    return this.#durations.get(id);
   }
 
   /**
@@ -186,7 +195,9 @@ export default class SongsService extends Service {
     if (!lookup || (full && !lookup.full)) {
       const fromOEmbed = () =>
         songOf(id).then((song) =>
-          song ? { song, aspect: undefined, madeForKids: undefined } : undefined,
+          song
+            ? { song, aspect: undefined, madeForKids: undefined, duration: undefined }
+            : undefined,
         );
 
       lookup = { full, video: full ? this.#videos.get(id).catch(fromOEmbed) : fromOEmbed() };
@@ -198,6 +209,7 @@ export default class SongsService extends Service {
 
       if (video?.aspect && !this.#aspects.has(id)) this.#aspects.set(id, video.aspect);
       if (video?.madeForKids) this.#kids.add(id);
+      if (video?.duration && !this.#durations.has(id)) this.#durations.set(id, video.duration);
 
       return video;
     } catch {
