@@ -20,7 +20,8 @@ export interface Played {
 
 /**
  * The songs that played in the last 30 days, newest first, in this browser only.
- * Skipped songs are not here: they are in the skip history.
+ * Skipped songs are not here: they are in the skip history. A song is here after it played
+ * for 15 seconds.
  */
 export default class HistoryService extends Service {
   entries = trackedArray<Played>(readFresh<Played>(STORAGE_KEY));
@@ -35,6 +36,21 @@ export default class HistoryService extends Service {
 
     writeStored(STORAGE_KEY, this.entries);
   }
+
+  has = (id: string): boolean => {
+    return this.entries.some((entry) => entry.song.id === id);
+  };
+
+  /**
+   * Removes every play of a song.
+   */
+  remove = (id: string) => {
+    for (let at = this.entries.length - 1; at >= 0; at--) {
+      if (this.entries[at]?.song.id === id) this.entries.splice(at, 1);
+    }
+
+    writeStored(STORAGE_KEY, this.entries);
+  };
 
   clear = () => {
     this.entries.length = 0;

@@ -107,6 +107,7 @@ A song skipped as nightcore or as made for kids has no "Undo". To hear nightcore
 - The [privacy policy](https://music.nullvoxpopuli.com/privacy) says what the app keeps and what it sends to Google. The app asks you to accept it, and the YouTube Terms of Service, before it starts.
 - "Clear list" deletes the skipped songs and the stats.
 - When you are signed in, the radio skips videos that YouTube marks as made for kids. YouTube has privacy rules for those. Without a sign-in, the app cannot see the mark. To hear these videos, open Settings and uncheck the made-for-kids box. The history never keeps them.
+- A song goes to the history after it played for 15 seconds. To remove a song from the history, open its ⋮ menu and choose "Remove from history".
 - The history, the skipped songs and the stats go back 30 days, because YouTube does not let apps keep its data for longer.
 - "Sign out" asks first, because it also deletes your history, skipped songs, ratings, flags and mixes from this browser. Your settings stay, and nothing changes on YouTube.
 - The app has its own copy of the Ammit list. Each day, it gets a newer list if Ammit has one.
