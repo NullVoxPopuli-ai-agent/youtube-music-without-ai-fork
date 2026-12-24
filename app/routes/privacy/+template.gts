@@ -80,13 +80,19 @@ const REPOSITORY = "https://github.com/NullVoxPopuli/youtube-music-without-ai";
       </li>
       <li>
         <SiteLink @name="ListenBrainz" />
-        gets the MusicBrainz id of a song, when you open its similar songs.
+        gets the MusicBrainz id of a song, when you open its similar songs. The app also asks it for
+        the most played songs of the week when it starts, for the Discover shelf.
+      </li>
+      <li>
+        <SiteLink @name="Cover Art Archive" />
+        and the Internet Archive, which stores its pictures, send the covers on the Discover shelf.
       </li>
     </ul>
     <p>
       Your browser calls these sites itself, so they also see your IP address.
       <SiteLink @name="MusicBrainz" />,
-      <SiteLink @name="ListenBrainz" />, and
+      <SiteLink @name="ListenBrainz" />,
+      <SiteLink @name="Cover Art Archive" />, and
       <SiteLink @name="LRCLIB" />
       do not get your
       <SiteLink @name="Google" />

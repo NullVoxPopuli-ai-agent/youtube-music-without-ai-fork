@@ -8,7 +8,7 @@ const STORAGE_KEY = "radio-filter/accepted-policy";
 /**
  * The date of the privacy policy. A new date asks every user to accept again.
  */
-export const POLICY_DATE = "2026-12-23";
+export const POLICY_DATE = "2026-12-24";
 
 /**
  * The user accepts the privacy policy and the YouTube Terms of Service before the app starts.
