@@ -178,7 +178,7 @@ export default class RadioService extends Service {
 
     return (
       (song ? this.blocklist.skips(song) : false) ||
-      this.songs.isMadeForKids(id) ||
+      (this.blocklist.banKids && this.songs.isMadeForKids(id)) ||
       this.ratings.known(id) === "dislike"
     );
   }
@@ -281,10 +281,11 @@ export default class RadioService extends Service {
   }
 
   /**
-   * Whether the video is Made for Kids. If so, it goes to the skip history.
+   * Whether the radio skips the video because it is Made for Kids. If so, it goes to the skip
+   * history. With the setting off, the check still runs, so the history leaves the video out.
    */
   async #skipsForKids(id: string): Promise<boolean> {
-    const kids = await this.songs.checkMadeForKids(id);
+    const kids = (await this.songs.checkMadeForKids(id)) && this.blocklist.banKids;
     const song = kids ? await this.songs.lookup(id) : undefined;
 
     if (song) this.skips.add(song, undefined, { kids });
@@ -357,7 +358,7 @@ export default class RadioService extends Service {
 
     const other = await this.versions.findOther(song, version);
 
-    if (await this.songs.checkMadeForKids(other)) {
+    if (this.blocklist.banKids && (await this.songs.checkMadeForKids(other))) {
       throw new Error("YouTube marks the other version as made for kids, so the app skips it.");
     }
 
@@ -708,7 +709,10 @@ export default class RadioService extends Service {
 
     this.#lastPlayed = id;
 
-    if (song && this.#lastRecorded !== id) {
+    /**
+     * YouTube asks apps not to track videos that are Made for Kids, so the history leaves them out.
+     */
+    if (song && this.#lastRecorded !== id && !this.songs.isMadeForKids(id)) {
       this.#lastRecorded = id;
       this.history.add(song);
     }

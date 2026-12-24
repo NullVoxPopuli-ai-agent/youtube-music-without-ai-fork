@@ -20,6 +20,7 @@ import type UrlStateService from "#services/url-state.ts";
 
 const ALLOWED_KEY = "radio-filter/allowed-artists";
 const BAN_NIGHTCORE_KEY = "radio-filter/ban-nightcore";
+const BAN_KIDS_KEY = "radio-filter/ban-kids";
 
 export interface LoadedList {
   total: number;
@@ -41,7 +42,8 @@ async function load(): Promise<LoadedList> {
 }
 
 /**
- * Which songs the radio skips: songs by an artist on the Ammit list, and nightcore.
+ * Which songs the radio skips: songs by an artist on the Ammit list, nightcore, and videos that
+ * YouTube marks as Made for Kids.
  * The build downloads the list, so each deploy has the list of that day.
  */
 export default class BlocklistService extends Service {
@@ -57,6 +59,11 @@ export default class BlocklistService extends Service {
    * Skips songs with "nightcore" in the title, whoever the artist is.
    */
   @tracked banNightcore = readStored<boolean>(BAN_NIGHTCORE_KEY) ?? true;
+
+  /**
+   * Skips videos that YouTube marks as Made for Kids. The embedded player does not play those.
+   */
+  @tracked banKids = readStored<boolean>(BAN_KIDS_KEY) ?? true;
 
   list: Promise<LoadedList> = load();
 
@@ -117,6 +124,11 @@ export default class BlocklistService extends Service {
   setBanNightcore = (on: boolean) => {
     this.banNightcore = on;
     writeStored(BAN_NIGHTCORE_KEY, on);
+  };
+
+  setBanKids = (on: boolean) => {
+    this.banKids = on;
+    writeStored(BAN_KIDS_KEY, on);
   };
 
   allow(artist: ListedArtist) {

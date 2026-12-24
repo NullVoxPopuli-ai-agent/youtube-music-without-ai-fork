@@ -235,6 +235,76 @@ module("Rendering | radio queue", function (hooks) {
     assert.verifySteps(["load vvvvvvvvvvv"], "a picked video for kids does not play");
   });
 
+  test("with the setting off, videos for kids play, and the history leaves them out", async function (assert) {
+    const radio = queue(this, assert, ["aaaaaaaaaaa", "ccccccccccc", "vvvvvvvvvvv"], 0);
+    const { account } = radio.songs;
+
+    radio.songsOnly = false;
+    Object.defineProperty(account, "liveToken", { value: "token" });
+
+    account.videos = (ids) =>
+      Promise.resolve(
+        SONGS.filter(({ id }) => ids.includes(id)).map((song) => ({
+          song,
+          aspect: 1,
+          madeForKids: song.id === "ccccccccccc",
+          duration: undefined,
+        })),
+      );
+
+    await radio.blocklist.list;
+    await render(
+      <template>
+        <NowPlaying />
+        <UpNext />
+        <ListSettings />
+      </template>,
+    );
+
+    assert.dom("[data-test-ban-kids]").isChecked();
+
+    await click("[data-test-ban-kids]");
+    await click("[aria-label='Skip']");
+
+    assert.verifySteps(["load ccccccccccc"]);
+    assert.strictEqual(localStorage.getItem("radio-filter/ban-kids"), "false");
+
+    /**
+     * The YouTube IFrame API does not load in tests, so its states stand in, as the player
+     * would send them.
+     */
+    const global = window as unknown as { YT?: unknown };
+    const added = !global.YT;
+    const PLAYING = 1;
+
+    if (added) global.YT = { PlayerState: { PLAYING, PAUSED: 2, BUFFERING: 3, ENDED: 0 } };
+
+    try {
+      radio.onStateChange({
+        data: PLAYING,
+        target: { getCurrentTime: () => 0, getDuration: () => 0 },
+      } as unknown as YT.OnStateChangeEvent);
+      await settled();
+      radio.onStateChange({
+        data: 2,
+        target: { getCurrentTime: () => 0, getDuration: () => 0 },
+      } as unknown as YT.OnStateChangeEvent);
+    } finally {
+      /**
+       * The rendered player reads the state, so it goes back before the stand-in goes away.
+       */
+      radio.state = undefined;
+      await settled();
+
+      if (added) delete global.YT;
+    }
+
+    assert.notOk(
+      radio.history.entries.some((entry) => entry.song.id === "ccccccccccc"),
+      "the history does not keep it",
+    );
+  });
+
   test("Previous passes over skipped songs", async function (assert) {
     const radio = queue(this, assert, ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"], 2);
 
