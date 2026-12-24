@@ -1,6 +1,6 @@
 import { module, test } from "qunit";
 
-import { type ApiSimilar, popularIn, similarIn } from "#utils/listenbrainz.ts";
+import { type ApiSimilar, discoverIn, popularIn, similarIn } from "#utils/listenbrainz.ts";
 
 function row(id: string, title: string, artist: string, score: number): ApiSimilar {
   return { recording_mbid: id, recording_name: title, artist_credit_name: artist, score };
@@ -48,5 +48,26 @@ module("Unit | listenbrainz", function () {
       { title: "SWIM", artist: "BTS", cover: "https://coverartarchive.org/release/r1/1-250.jpg" },
       { title: "Golden", artist: "HUNTR/X", cover: undefined },
     ]);
+  });
+
+  test("Discover ranks songs that many seeds share first, without played or skipped songs", function (assert) {
+    const songs = discoverIn(
+      [
+        [
+          row("a", "Africa", "Toto", 1000),
+          row("b", "Tainted Love", "Soft Cell", 900),
+          row("c", "Take On Me", "a-ha", 800),
+        ],
+        [row("d", "Down Under", "Men at Work", 50), row("b", "Tainted Love", "Soft Cell", 40)],
+        [row("e", "Golden", "AI Band", 10)],
+      ],
+      [{ title: "Take On Me", artist: "a-ha" }],
+      (song) => song.artist === "AI Band",
+    );
+
+    assert.deepEqual(
+      songs.map((song) => song.title),
+      ["Tainted Love", "Africa", "Down Under"],
+    );
   });
 });

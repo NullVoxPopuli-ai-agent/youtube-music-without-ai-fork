@@ -83,14 +83,11 @@ export function similarIn(
 }
 
 /**
- * The songs that ListenBrainz users listen to together with a recording. It needs no key.
+ * The rows of the songs that ListenBrainz users listen to together with a recording.
+ * It needs no key.
  */
-export async function similarRecordings(seed: {
-  id: string;
-  title: string;
-  artist: string;
-}): Promise<SimilarSong[]> {
-  const params = new URLSearchParams({ recording_mbids: seed.id, algorithm: ALGORITHM });
+export async function similarRows(recording: string): Promise<ApiSimilar[]> {
+  const params = new URLSearchParams({ recording_mbids: recording, algorithm: ALGORITHM });
   const response = await fetch(`${API}?${params}`, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   }).catch(() => {
@@ -99,7 +96,58 @@ export async function similarRecordings(seed: {
 
   if (!response.ok) throw new Error(`ListenBrainz did not answer (${response.status}).`);
 
-  return similarIn((await response.json()) as ApiSimilar[], seed);
+  return (await response.json()) as ApiSimilar[];
+}
+
+/**
+ * The songs that ListenBrainz users listen to together with a recording.
+ */
+export async function similarRecordings(seed: {
+  id: string;
+  title: string;
+  artist: string;
+}): Promise<SimilarSong[]> {
+  return similarIn(await similarRows(seed.id), seed);
+}
+
+/**
+ * The songs that are similar to many of the seeds rank first. Each seed's best song counts 1,
+ * so a seed with high scores does not outweigh the others. Songs that the user played,
+ * and songs that `skip` rejects, are left out.
+ */
+export function discoverIn(
+  rowsOfSeeds: readonly (readonly ApiSimilar[])[],
+  played: readonly { title: string; artist: string }[],
+  skip: (song: PopularSong) => boolean = () => false,
+): PopularSong[] {
+  const known = new Set(played.map((song) => keyOf(song.title, song.artist)));
+  const found = new Map<string, { song: PopularSong; score: number }>();
+
+  for (const rows of rowsOfSeeds) {
+    const best = Math.max(1, ...rows.map((row) => row.score));
+    const counted = new Set<string>();
+
+    for (const row of rows) {
+      const key = keyOf(row.recording_name, row.artist_credit_name);
+
+      if (known.has(key) || counted.has(key)) continue;
+
+      counted.add(key);
+
+      const entry = found.get(key) ?? {
+        song: { title: row.recording_name, artist: row.artist_credit_name, cover: coverOf(row) },
+        score: 0,
+      };
+
+      entry.score += row.score / best;
+      found.set(key, entry);
+    }
+  }
+
+  return Array.from(found.values())
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.song)
+    .filter((song) => !skip(song));
 }
 
 const STATS = "https://api.listenbrainz.org/1/stats/sitewide/recordings";
