@@ -69,7 +69,11 @@ export class Home extends Component {
   }
 
   get discoverSongs() {
-    return this.discover?.resolved?.slice(0, SHELF);
+    return this.discover?.resolved?.songs.slice(0, SHELF);
+  }
+
+  get fromHistory() {
+    return this.discover?.resolved?.from === "history";
   }
 
   get discoverError() {
@@ -122,10 +126,18 @@ export class Home extends Component {
         <h3 id="discover">Discover</h3>
         {{#if this.discoverError}}
           <p class="note" role="alert"><SiteText @text={{this.discoverError}} /></p>
+        {{else if this.discover.isLoading}}
+          <p class="note">Finding songs like the ones you play…</p>
         {{else if this.discoverSongs}}
-          <p class="note">The songs that
-            <SiteLink @name="ListenBrainz" />
-            users played most this week. Click one to search for it.</p>
+          {{#if this.fromHistory}}
+            <p class="note" data-test-discover-from="history">Songs like the ones you play most,
+              from
+              <SiteLink @name="ListenBrainz" />. Click one to search for it.</p>
+          {{else}}
+            <p class="note" data-test-discover-from="week">The songs that
+              <SiteLink @name="ListenBrainz" />
+              users played most this week. Click one to search for it.</p>
+          {{/if}}
           <div class="cards">
             {{#each this.discoverSongs as |song|}}
               <PopularCard @song={{song}} @onFind={{this.find}} />

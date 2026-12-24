@@ -25,8 +25,9 @@ export class SignOutDialog extends Component {
               <li>Skipped songs and stats</li>
               <li>Thumbs up, thumbs down, and "suspected AI" flags</li>
               <li>Your mixes on Home</li>
-              <li>Open Artist, Album, Song credits, and Lyrics tiles</li>
-              <li>Saved lookups of albums, credits, and song versions</li>
+              <li>Open Artist, Album, Song credits, Lyrics, and Similar songs tiles</li>
+              <li>The Discover list on Home</li>
+              <li>Saved lookups of albums, credits, song versions, and MusicBrainz recordings</li>
             </ul>
             <p>Your settings, your tile layout, and the artists that you allowed with Undo stay.
               Nothing changes on

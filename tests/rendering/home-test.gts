@@ -22,10 +22,13 @@ module("Rendering | home", function (hooks) {
       return Promise.resolve({ songs: [], artists: [], albums: [] });
     };
 
-    home.discover = Promise.resolve([
-      { title: "SWIM", artist: "BTS", cover: "/cover.jpg" },
-      { title: "Golden", artist: "HUNTR/X" },
-    ]);
+    home.discover = Promise.resolve({
+      from: "week",
+      songs: [
+        { title: "SWIM", artist: "BTS", cover: "/cover.jpg" },
+        { title: "Golden", artist: "HUNTR/X" },
+      ],
+    });
 
     await render(<template><Home /></template>);
 
@@ -45,5 +48,19 @@ module("Rendering | home", function (hooks) {
     await render(<template><Home /></template>);
 
     assert.dom("[role='alert']").hasText("ListenBrainz did not answer (502).");
+  });
+
+  test("a Discover list from the history says so", async function (assert) {
+    const home = this.owner.lookup("service:home") as HomeService;
+
+    home.discover = Promise.resolve({
+      from: "history",
+      songs: [{ title: "Africa", artist: "Toto" }],
+    });
+
+    await render(<template><Home /></template>);
+
+    assert.dom("[data-test-discover-from='history']").includesText("Songs like the ones you play");
+    assert.dom("[data-test-popular-card]").exists({ count: 1 });
   });
 });

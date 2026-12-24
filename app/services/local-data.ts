@@ -6,9 +6,11 @@ import type BrowseService from "#services/browse.ts";
 import type CreditsService from "#services/credits.ts";
 import type FlagsService from "#services/flags.ts";
 import type HistoryService from "#services/history.ts";
+import type HomeService from "#services/home.ts";
 import type LibraryService from "#services/library.ts";
 import type MixesService from "#services/mixes.ts";
 import type RatingsService from "#services/ratings.ts";
+import type SimilarService from "#services/similar.ts";
 import type SkipsService from "#services/skips.ts";
 import type VersionsService from "#services/versions.ts";
 
@@ -22,9 +24,11 @@ export default class LocalDataService extends Service {
   @service declare credits: CreditsService;
   @service declare flags: FlagsService;
   @service declare history: HistoryService;
+  @service declare home: HomeService;
   @service declare library: LibraryService;
   @service declare mixes: MixesService;
   @service declare ratings: RatingsService;
+  @service declare similar: SimilarService;
   @service declare skips: SkipsService;
   @service declare versions: VersionsService;
 
@@ -66,5 +70,7 @@ export default class LocalDataService extends Service {
     this.browse.clear();
     this.credits.clear();
     this.versions.clear();
+    this.similar.clear();
+    this.home.clearDiscover();
   };
 }
