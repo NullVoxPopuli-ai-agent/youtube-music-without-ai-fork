@@ -23,7 +23,7 @@ function date(value: string) {
 }
 
 /**
- * What the radio skips: which artists of the Ammit list, and nightcore.
+ * What the radio skips: which artists of the Ammit list, nightcore, and videos for kids.
  */
 export class ListSettings extends Component {
   @service declare blocklist: BlocklistService;
@@ -38,6 +38,10 @@ export class ListSettings extends Component {
 
   changeNightcore = (event: Event) => {
     this.blocklist.setBanNightcore((event.target as HTMLInputElement).checked);
+  };
+
+  changeKids = (event: Event) => {
+    this.blocklist.setBanKids((event.target as HTMLInputElement).checked);
   };
 
   <template>
@@ -82,6 +86,17 @@ export class ListSettings extends Component {
         />
         Skip songs with "nightcore" in the title
       </label>
+
+      <label class="check">
+        <input
+          type="checkbox"
+          checked={{this.blocklist.banKids}}
+          {{on "change" this.changeKids}}
+          data-test-ban-kids
+        />
+        Skip videos that YouTube marks as made for kids
+      </label>
+      <p class="about">This needs a sign-in. The history never keeps these videos.</p>
     </div>
 
     <style scoped>

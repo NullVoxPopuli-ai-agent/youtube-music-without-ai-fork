@@ -65,7 +65,7 @@ export class SongRow extends Component<Signature> {
   }
 
   get kids() {
-    return this.radio.songs.isMadeForKids(this.args.id);
+    return this.radio.blocklist.banKids && this.radio.songs.isMadeForKids(this.args.id);
   }
 
   get disliked() {
