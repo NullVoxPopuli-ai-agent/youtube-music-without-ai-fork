@@ -392,4 +392,24 @@ module("Rendering | radio queue", function (hooks) {
 
     assert.verifySteps(["load vvvvvvvvvvv"]);
   });
+
+  test("a radio from the song that plays keeps it playing, and puts the mix after it", async function (assert) {
+    const radio = queue(this, assert, ["ccccccccccc", "aaaaaaaaaaa", "vvvvvvvvvvv"], 1);
+
+    radio.songsOnly = false;
+    radio.songs.mixReader = {
+      read: (list: string) => {
+        assert.step(`read ${list}`);
+
+        return Promise.resolve(["aaaaaaaaaaa", "wwwwwwwwwww"]);
+      },
+    } as unknown as SongsService["mixReader"];
+
+    radio.start("aaaaaaaaaaa");
+    await settled();
+
+    assert.verifySteps(["read RDAMVMaaaaaaaaaaa"], "the song is not loaded again");
+    assert.deepEqual(radio.queue, ["aaaaaaaaaaa", "wwwwwwwwwww"]);
+    assert.strictEqual(radio.current, "aaaaaaaaaaa");
+  });
 });
