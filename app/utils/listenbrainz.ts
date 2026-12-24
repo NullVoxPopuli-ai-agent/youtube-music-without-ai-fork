@@ -19,6 +19,8 @@ export interface ApiSimilar {
   recording_name: string;
   artist_credit_name: string;
   release_name?: string | null;
+  caa_id?: number | null;
+  caa_release_mbid?: string | null;
   score: number;
 }
 
@@ -30,6 +32,19 @@ export interface SimilarSong {
   title: string;
   artist: string;
   album?: string;
+  /**
+   * The release's front cover on the Cover Art Archive.
+   */
+  cover?: string;
+}
+
+/**
+ * The 250 px front cover of a release, when the Cover Art Archive has one.
+ */
+function coverOf(row: { caa_id?: number | null; caa_release_mbid?: string | null }) {
+  return row.caa_id && row.caa_release_mbid
+    ? `https://coverartarchive.org/release/${row.caa_release_mbid}/${row.caa_id}-250.jpg`
+    : undefined;
 }
 
 function keyOf(title: string, artist: string) {
@@ -58,6 +73,7 @@ export function similarIn(
       title: row.recording_name,
       artist: row.artist_credit_name,
       album: row.release_name ?? undefined,
+      cover: coverOf(row),
     });
 
     if (songs.length >= LIMIT) break;
@@ -127,10 +143,7 @@ export function popularIn(rows: readonly ApiPopular[]): PopularSong[] {
     songs.push({
       title: row.track_name,
       artist: row.artist_name,
-      cover:
-        row.caa_id && row.caa_release_mbid
-          ? `https://coverartarchive.org/release/${row.caa_release_mbid}/${row.caa_id}-250.jpg`
-          : undefined,
+      cover: coverOf(row),
     });
   }
 

@@ -4,6 +4,7 @@ import { service } from "@ember/service";
 import { Button } from "nvp.ui/button";
 import { getPromiseState } from "reactiveweb/get-promise-state";
 
+import { CoverArt } from "#components/cover-art.gts";
 import { LoadingRows } from "#components/loading-rows.gts";
 import { SiteLink, SiteText } from "#components/site-link.gts";
 import { messageOf } from "#utils/errors.ts";
@@ -51,6 +52,7 @@ export class SimilarSongs extends Component<{ Args: { page: SimilarPage } }> {
                   {{on "click" (fn this.find song)}}
                   data-test-similar-song={{song.id}}
                 >
+                  <CoverArt class="art" @src={{song.cover}} />
                   <span class="title">{{song.title}}</span>
                   <span class="by">{{song.artist}}{{#if song.album}}
                       ·
@@ -86,6 +88,9 @@ export class SimilarSongs extends Component<{ Args: { page: SimilarPage } }> {
 
       .row {
         display: grid;
+        grid-template-columns: 2.5rem 1fr;
+        column-gap: var(--gap-3);
+        align-items: center;
         inline-size: 100%;
         padding: var(--padding-2) var(--padding-3);
         border: 0;
@@ -106,6 +111,14 @@ export class SimilarSongs extends Component<{ Args: { page: SimilarPage } }> {
       .row:focus-visible {
         outline: none;
         box-shadow: var(--ring-shadow-inset);
+      }
+
+      /**
+       * The cover spans the title and the artist lines.
+       */
+      .art {
+        grid-row: span 2;
+        inline-size: 2.5rem;
       }
 
       .title {

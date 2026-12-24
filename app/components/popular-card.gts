@@ -1,3 +1,5 @@
+import { CoverArt } from "#components/cover-art.gts";
+
 import type { TOC } from "@ember/component/template-only";
 import type { PopularSong } from "#utils/listenbrainz.ts";
 
@@ -14,11 +16,7 @@ export const PopularCard: TOC<{
     {{on "click" (fn @onFind @song)}}
     data-test-popular-card={{@song.title}}
   >
-    {{#if @song.cover}}
-      <img class="art" src={{@song.cover}} alt="" loading="lazy" />
-    {{else}}
-      <span class="art"></span>
-    {{/if}}
+    <CoverArt class="art" @src={{@song.cover}} />
     <span class="title">{{@song.title}}</span>
     <span class="artist">{{@song.artist}}</span>
   </button>
@@ -40,12 +38,7 @@ export const PopularCard: TOC<{
     }
 
     .art {
-      display: block;
       inline-size: 100%;
-      aspect-ratio: 1;
-      object-fit: cover;
-      border-radius: var(--radius);
-      background: color-mix(in oklab, var(--color-text) 10%, transparent);
     }
 
     .card:hover .title {
