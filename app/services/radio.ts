@@ -456,16 +456,31 @@ export default class RadioService extends Service {
       if (seed !== id) this.urlState.replace({ [PARAMS.seed]: seed });
     }
 
-    this.#startRadio(seed);
+    this.#startRadio(seed, id);
   }
 
-  #startRadio(seed: string) {
+  /**
+   * `from`: the song that the user started the radio from. When it is the song that the radio
+   * has now, it plays on, and only the songs after it change.
+   */
+  #startRadio(seed: string, from = seed) {
     const generation = ++this.#generation;
 
     this.#lastPlayed = seed;
-    this.queue = [seed];
-    this.index = -1;
-    this.#advance(0, { picked: true });
+
+    if (this.player && from === this.current) {
+      /**
+       * A newer step stops a lookup that would load the next song.
+       */
+      this.#step++;
+      this.queue = [from];
+      this.index = 0;
+    } else {
+      this.queue = [seed];
+      this.index = -1;
+      this.#advance(0, { picked: true });
+    }
+
     this.#append(generation, mixOf(seed), { without: seed });
   }
 
