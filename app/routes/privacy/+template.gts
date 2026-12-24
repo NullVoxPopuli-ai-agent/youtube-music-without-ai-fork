@@ -85,7 +85,8 @@ const REPOSITORY = "https://github.com/NullVoxPopuli/youtube-music-without-ai";
       </li>
       <li>
         <SiteLink @name="Cover Art Archive" />
-        and the Internet Archive, which stores its pictures, send the covers on the Discover shelf.
+        and the Internet Archive, which stores its pictures, send the covers on the Discover shelf
+        and in the Similar songs tile.
       </li>
     </ul>
     <p>
