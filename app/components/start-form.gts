@@ -9,10 +9,22 @@ import { youTubeIdOf, youTubeListOf } from "#utils/youtube.ts";
 
 import type MixesService from "#services/mixes.ts";
 import type RadioService from "#services/radio.ts";
+import type SearchService from "#services/search.ts";
 
+/**
+ * Text with a scheme, or a host such as `youtu.be/…`, is a link. Other text is a search.
+ */
+function looksLikeLink(text: string): boolean {
+  return /^\S+:\/\/|^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(text);
+}
+
+/**
+ * Starts a radio from a song or playlist link. Other text searches YouTube.
+ */
 export class StartForm extends Component {
   @service declare radio: RadioService;
   @service declare mixes: MixesService;
+  @service declare search: SearchService;
 
   @tracked error: string | undefined;
 
@@ -21,11 +33,13 @@ export class StartForm extends Component {
 
     const form = event.target as HTMLFormElement;
     const value = new FormData(form).get("song");
-    const text = typeof value === "string" ? value : "";
+    const text = typeof value === "string" ? value.trim() : "";
     const list = youTubeListOf(text);
     const id = youTubeIdOf(text);
 
-    if (!list && !id) {
+    if (!text) return;
+
+    if (!list && !id && looksLikeLink(text)) {
       this.error = "Paste a link to a song or a playlist on YouTube or YouTube Music.";
 
       return;
@@ -39,6 +53,8 @@ export class StartForm extends Component {
       void this.mixes.save(list);
     } else if (id) {
       this.radio.start(id);
+    } else {
+      this.search.run(text);
     }
   };
 
@@ -48,9 +64,9 @@ export class StartForm extends Component {
         <input
           id="song"
           name="song"
-          aria-label="Link to a song or a playlist"
+          aria-label="Link to a song or a playlist, or a search"
           type="text"
-          placeholder="A song or playlist link"
+          placeholder="A song or playlist link, or a search"
           autocomplete="off"
           aria-invalid={{if this.error "true"}}
           aria-describedby={{if this.error "song-error"}}
