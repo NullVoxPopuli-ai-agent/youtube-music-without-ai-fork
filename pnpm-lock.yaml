@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  ember-primitives: ^0.70.0
+  ember-primitives: ^0.71.0
 
 importers:
 
@@ -27,14 +27,14 @@ importers:
         specifier: ^4.3.0
         version: 4.3.0(@babel/core@8.1.9)
       ember-primitives:
-        specifier: ^0.70.0
-        version: 0.70.0(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-modifier@4.3.0(@babel/core@8.1.9))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))
+        specifier: ^0.71.0
+        version: 0.71.0(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-modifier@4.3.0(@babel/core@8.1.9))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))
       ember-source:
         specifier: ~7.4.2
         version: 7.4.2(@glimmer/component@2.2.1)
       nvp.ui:
-        specifier: ^0.30.0
-        version: 0.30.0(@babel/core@8.1.9)(@svg-jar/plugin@1.3.0(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(esbuild@0.28.2)(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1))
+        specifier: ^0.31.0
+        version: 0.31.0(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@svg-jar/plugin@1.3.0(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(esbuild@0.28.2)(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1))
       reactiveweb:
         specifier: ^1.9.4
         version: 1.9.4(@babel/core@8.1.9)(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)
@@ -928,15 +928,6 @@ packages:
   '@embroider/legacy-inspector-support@0.1.3':
     resolution: {integrity: sha512-0VzD1xExkT78a1CUiW8wZ5VZDL4bVyMSc3t8E/RiAW1X6TlyKIA/m6zoQgsQtQIiiTPPxH0/1Tdd0F7b5//etw==}
 
-  '@embroider/macros@1.20.2':
-    resolution: {integrity: sha512-WJWSkG9vIL0s93vKwtNFqqAOCOflNkWNpqsC7VAqXeeTKNpCc7wtdOhPkNGJpb52CEt7vlQ5R/zMyCfGAB7MEA==}
-    engines: {node: 12.* || 14.* || >= 16}
-    peerDependencies:
-      '@glint/template': ^1.0.0
-    peerDependenciesMeta:
-      '@glint/template':
-        optional: true
-
   '@embroider/macros@1.21.4':
     resolution: {integrity: sha512-5fPpOtQyQCK9RsMdtXZliUPKWAkdzJ8jCWIQotq9ZaeLMsvT4OkMBaSiZz5uED8GwDRmOXsJt2Ub3Zq6WtKqcw==}
     engines: {node: 12.* || 14.* || >= 16}
@@ -957,10 +948,6 @@ packages:
     peerDependenciesMeta:
       '@embroider/core':
         optional: true
-
-  '@embroider/shared-internals@3.0.2':
-    resolution: {integrity: sha512-/SusdG+zgosc3t+9sPFVKSFOYyiSgLfXOT6lYNWoG1YtnhWDxlK4S8leZ0jhcVjemdaHln5rTyxCnq8oFLxqpQ==}
-    engines: {node: 12.* || 14.* || >= 16}
 
   '@embroider/shared-internals@3.2.1':
     resolution: {integrity: sha512-ZHTVF1Md6HiPPdpi5ESU5JlG2m4HRXIVebCka6BoMIfzyPlSjgYmpflv6Cmiq9UUyhe+/3LTMdx53vAV7O9g2Q==}
@@ -1468,8 +1455,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@material-symbols/svg-600@0.50.0':
-    resolution: {integrity: sha512-ZDolqyczqepCrU0hxq4kj4g0qs3GBnYTuFBsp+vWVCjQbJC1Gc06GWviu8JiF9cE0DFgkAlIzRnIB5+/8YFmVA==}
+  '@material-symbols/svg-600@0.51.0':
+    resolution: {integrity: sha512-e8xq+YQjDT7Qy8cT+11UyJRJ8AaWPY76zoHMz5vKr5wZk8U6TZFlVxK6ek29Xc2i6UR/3aTTBUkXeArz31m2+g==}
 
   '@napi-rs/wasm-runtime@1.3.0':
     resolution: {integrity: sha512-S3gO1nTb64lybyfaHQ4MCRqCvNK34ikSCjkd56vZfSYbOpAHJ+C8Word1j98tZ2J0U8Ao8tG/d4uhSusnNbjNA==}
@@ -3201,9 +3188,6 @@ packages:
     peerDependencies:
       '@glint/ember-tsc': ~1.11.0
 
-  ember-element-helper@1.0.0:
-    resolution: {integrity: sha512-CJLe9tKet0vk1zTyJxzCyWNwh0CbjWGvCzwsB4uAgfsBzIiQLFcJBTsZbMFqVm0KXtZv+VSjSSXIJplZKtu6qg==}
-
   ember-eslint-parser@0.16.1:
     resolution: {integrity: sha512-1FSGhbknZwYG3nz3HK30lim4xVxM0B42ps5dOtrFrzz9cbdMtR5K+ftlOsfFjRLU7gL66zCJVVnsF1VuVlBSZg==}
     engines: {node: '>=16.0.0'}
@@ -3242,8 +3226,8 @@ packages:
   ember-modifier@4.3.0:
     resolution: {integrity: sha512-O0rirSLQbGg0VJ/NqoQ4uN1bh2iAekZC/Ykma+FkjCM2ofrO38u+d8n3+AK6uVWeMJmogGX2KL+Is5fofoInJg==}
 
-  ember-primitives@0.70.0:
-    resolution: {integrity: sha512-N0FSAAZocUh8+jygiREgXooY0cq+qk4krEi5qtjl/pKwRwEhJuvoVWapeeoecirSgGk6FY8hhZ5wXJQ+b3DOLw==}
+  ember-primitives@0.71.0:
+    resolution: {integrity: sha512-ke4q1f3NuRuvh9UBo1lBvjWnbqOF8FstCZOls34aqVWnyBosPfjyiSvW/y1ZJRGCcDTJJdFUurljUGGKc+Q+rQ==}
     hasBin: true
     peerDependencies:
       '@ember/test-helpers': '>= 3.2.0'
@@ -4661,10 +4645,18 @@ packages:
   nth-check@2.1.1:
     resolution: {integrity: sha512-lqjrjmaOoAnWfMmBPL+XNnynZh2+swxiX3WUE0s4yEHI6m+AwrK2UZOimIRl3X/4QctVqS8AiZjFqyOGrMXb/w==}
 
-  nvp.ui@0.30.0:
-    resolution: {integrity: sha512-msogH1LlRL1T+4rx+A/qTP23+yIQ2kNCDgYkKUzy0lYG2fiL/ZGS4uxXYMEKhjsqM10+RKL788KtpbcYN+Vclg==}
+  nvp.ui@0.31.0:
+    resolution: {integrity: sha512-yeCvEiIz1yTG+vyGUPC/pMMxF+NhE+cy5/pB9EFq3fYfOJCWRhU+4wMmKljpwqmiAOOfrby1bweh/rznb/1R0A==}
     peerDependencies:
+      '@ember/test-helpers': '>= 5.4.1'
+      '@glimmer/component': ^2.2.1
+      '@glint/template': ^1.11.1
       '@svg-jar/plugin': ^1.2.0
+    peerDependenciesMeta:
+      '@ember/test-helpers':
+        optional: true
+      '@glint/template':
+        optional: true
 
   nwsapi@2.2.28:
     resolution: {integrity: sha512-IlVB7OS7qrOsVYlpnFIkETjMwT9jwvmocJmmM+GZU/PAB3uGi9Ezd7vcWhWBUnSc0ya4ppmQITOyP1ez9gg8cg==}
@@ -7600,22 +7592,6 @@ snapshots:
     dependencies:
       '@embroider/addon-shim': 1.11.0
 
-  '@embroider/macros@1.20.2(@babel/core@8.1.9)(@glint/template@1.11.2)':
-    dependencies:
-      '@embroider/shared-internals': 3.0.2
-      assert-never: 1.4.0
-      babel-import-util: 3.0.1
-      ember-cli-babel: 8.3.2(@babel/core@8.1.9)
-      find-up: 5.0.0
-      lodash: 4.18.1
-      resolve: 1.22.14
-      semver: 7.8.6
-    optionalDependencies:
-      '@glint/template': 1.11.2
-    transitivePeerDependencies:
-      - '@babel/core'
-      - supports-color
-
   '@embroider/macros@1.21.4(@babel/core@7.29.21)(@glint/template@1.11.2)':
     dependencies:
       '@embroider/shared-internals': 3.2.1
@@ -7659,24 +7635,6 @@ snapshots:
       '@embroider/addon-shim': 1.11.0
     optionalDependencies:
       '@embroider/core': 4.6.11(@glint/template@1.11.2)
-
-  '@embroider/shared-internals@3.0.2':
-    dependencies:
-      babel-import-util: 3.0.1
-      debug: 4.4.3
-      ember-rfc176-data: 0.3.18
-      fs-extra: 9.1.0
-      is-subdir: 1.2.0
-      js-string-escape: 1.0.1
-      lodash: 4.18.1
-      minimatch: 3.1.5
-      pkg-entry-points: 1.1.2
-      resolve-package-path: 4.0.3
-      resolve.exports: 2.0.4
-      semver: 7.8.6
-      typescript-memoize: 1.1.1
-    transitivePeerDependencies:
-      - supports-color
 
   '@embroider/shared-internals@3.2.1':
     dependencies:
@@ -8126,7 +8084,7 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@material-symbols/svg-600@0.50.0': {}
+  '@material-symbols/svg-600@0.51.0': {}
 
   '@napi-rs/wasm-runtime@1.3.0(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)':
     dependencies:
@@ -9774,16 +9732,6 @@ snapshots:
       tinypool: 2.1.2
       vscode-jsonrpc: 9.0.3
 
-  ember-element-helper@1.0.0(@babel/core@8.1.9)(@glint/template@1.11.2):
-    dependencies:
-      '@embroider/addon-shim': 1.11.0
-      '@embroider/macros': 1.21.4(@babel/core@8.1.9)(@glint/template@1.11.2)
-      decorator-transforms: 2.4.0(@babel/core@8.1.9)
-    transitivePeerDependencies:
-      - '@babel/core'
-      - '@glint/template'
-      - supports-color
-
   ember-eslint-parser@0.16.1(@babel/eslint-parser@8.1.8(@babel/core@8.1.9)(eslint@10.17.0))(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0)(typescript@7.1.2))(@typescript/typescript6@6.0.2):
     dependencies:
       '@glimmer/syntax': 0.97.0
@@ -9850,7 +9798,7 @@ snapshots:
       ember-concurrency: 5.3.1(@glint/template@1.11.2)
       ember-gesture-modifiers: 6.1.0(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(ember-source@7.4.2(@glimmer/component@2.2.1))
       ember-modifier: 4.3.0(@babel/core@8.1.9)
-      ember-primitives: 0.70.0(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-modifier@4.3.0(@babel/core@8.1.9))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))
+      ember-primitives: 0.71.0(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-modifier@4.3.0(@babel/core@8.1.9))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))
       tracked-built-ins: 4.1.2(@babel/core@8.1.9)
       wobble: 1.5.1
     transitivePeerDependencies:
@@ -9859,7 +9807,6 @@ snapshots:
       - '@glint/template'
       - ember-resources
       - ember-source
-      - supports-color
 
   ember-modifier@4.3.0(@babel/core@8.1.9):
     dependencies:
@@ -9868,15 +9815,13 @@ snapshots:
     transitivePeerDependencies:
       - '@babel/core'
 
-  ember-primitives@0.70.0(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-modifier@4.3.0(@babel/core@8.1.9))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2)):
+  ember-primitives@0.71.0(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-modifier@4.3.0(@babel/core@8.1.9))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2)):
     dependencies:
-      '@babel/runtime': 7.29.20
       '@ember/test-waiters': 4.1.2
       '@embroider/addon-shim': 1.11.0
       '@floating-ui/dom': 1.8.1
       '@glimmer/component': 2.2.1
       decorator-transforms: 2.3.2(@babel/core@8.1.9)
-      ember-element-helper: 1.0.0(@babel/core@8.1.9)(@glint/template@1.11.2)
       ember-modifier: 4.3.0(@babel/core@8.1.9)
       ember-resources: 7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2)
       form-data-utils: 0.6.0
@@ -9891,7 +9836,6 @@ snapshots:
       '@glint/template': 1.11.2
     transitivePeerDependencies:
       - '@babel/core'
-      - supports-color
 
   ember-qunit@9.3.0(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(qunit@3.0.0):
     dependencies:
@@ -11519,23 +11463,23 @@ snapshots:
     dependencies:
       boolbase: 1.0.0
 
-  nvp.ui@0.30.0(@babel/core@8.1.9)(@svg-jar/plugin@1.3.0(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(esbuild@0.28.2)(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1)):
+  nvp.ui@0.31.0(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@svg-jar/plugin@1.3.0(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(esbuild@0.28.2)(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)))(ember-source@7.4.2(@glimmer/component@2.2.1)):
     dependencies:
-      '@ember/test-helpers': 5.8.1(@babel/core@8.1.9)
       '@ember/test-waiters': 4.1.2
-      '@embroider/macros': 1.20.2(@babel/core@8.1.9)(@glint/template@1.11.2)
       '@glimmer/component': 2.2.1
-      '@glint/template': 1.11.2
-      '@material-symbols/svg-600': 0.50.0
+      '@material-symbols/svg-600': 0.51.0
       '@svg-jar/plugin': 1.3.0(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))(esbuild@0.28.2)(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4))
       '@universal-ember/table': 4.1.2(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))
       decorator-transforms: 2.4.0(@babel/core@8.1.9)
       ember-mobile-menu: 6.1.0(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@glint/template@1.11.2)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))(ember-source@7.4.2(@glimmer/component@2.2.1))
       ember-modifier: 4.3.0(@babel/core@8.1.9)
-      ember-primitives: 0.70.0(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-modifier@4.3.0(@babel/core@8.1.9))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))
+      ember-primitives: 0.71.0(@babel/core@8.1.9)(@ember/test-helpers@5.8.1(@babel/core@8.1.9))(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-modifier@4.3.0(@babel/core@8.1.9))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))
       ember-resources: 7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2)
       reactiveweb: 1.9.4(@babel/core@8.1.9)(@ember/test-waiters@4.1.2)(@glimmer/component@2.2.1)(@glint/template@1.11.2)
       tabster: 8.9.0
+    optionalDependencies:
+      '@ember/test-helpers': 5.8.1(@babel/core@8.1.9)
+      '@glint/template': 1.11.2
     transitivePeerDependencies:
       - '@babel/core'
       - ember-source
