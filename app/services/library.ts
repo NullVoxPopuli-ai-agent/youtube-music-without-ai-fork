@@ -1,6 +1,7 @@
 import { tracked } from "@glimmer/tracking";
 import Service, { service } from "@ember/service";
 
+import { LIBRARY_TILES } from "#services/tiles.ts";
 import { type Found, type Playlist, songFromFound } from "#utils/google.ts";
 
 import type AccountService from "#services/account.ts";
@@ -45,6 +46,16 @@ export default class LibraryService extends Service {
         this.artists = this.account.followedArtists();
 
         break;
+    }
+  };
+
+  /**
+   * Loads the library tiles that show: after a sign-in, and after a reload with the sign-in
+   * that the tab kept.
+   */
+  loadShown = () => {
+    for (const tile of LIBRARY_TILES) {
+      if (this.tiles.shows(tile)) this.load(tile as LibrarySection);
     }
   };
 
