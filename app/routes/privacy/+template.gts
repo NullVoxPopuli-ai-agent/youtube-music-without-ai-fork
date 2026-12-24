@@ -72,17 +72,21 @@ const REPOSITORY = "https://github.com/NullVoxPopuli/youtube-music-without-ai";
       <li>
         <SiteLink @name="MusicBrainz" />
         gets the title, the artist, and sometimes the album of a song, when you open its credits or
-        go to its album.
+        similar songs, or go to its album.
       </li>
       <li>
         <SiteLink @name="LRCLIB" />
         gets the title and the artist of a song, when you open its lyrics.
       </li>
+      <li>
+        <SiteLink @name="ListenBrainz" />
+        gets the MusicBrainz id of a song, when you open its similar songs.
+      </li>
     </ul>
     <p>
       Your browser calls these sites itself, so they also see your IP address.
-      <SiteLink @name="MusicBrainz" />
-      and
+      <SiteLink @name="MusicBrainz" />,
+      <SiteLink @name="ListenBrainz" />, and
       <SiteLink @name="LRCLIB" />
       do not get your
       <SiteLink @name="Google" />
@@ -101,7 +105,8 @@ const REPOSITORY = "https://github.com/NullVoxPopuli/youtube-music-without-ai";
       <li>
         To remove what the app keeps about your songs, sign out in the app. That deletes the sign-in
         token, the history, the skipped songs, the ratings, the flags, your mixes, the open tiles of
-        artists, albums, credits, and lyrics, and the saved lookups. It does not delete anything on
+        artists, albums, credits, lyrics, and similar songs, and the saved lookups. It does not
+        delete anything on
         <SiteLink @name="YouTube" />. Without a sign-in, "Clear history" and "Clear list" delete the
         history and the skipped songs.
       </li>

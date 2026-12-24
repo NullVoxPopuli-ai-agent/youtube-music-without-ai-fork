@@ -5,6 +5,7 @@ import { isTopicChannel, type Song } from "#utils/youtube.ts";
 
 import type BrowseService from "#services/browse.ts";
 import type { DescribedCredits } from "#utils/credits.ts";
+import type { SimilarSong } from "#utils/listenbrainz.ts";
 import type { Lyrics } from "#utils/lrclib.ts";
 import type { RecordingCredits } from "#utils/musicbrainz.ts";
 
@@ -71,6 +72,18 @@ interface LyricsSaved {
   versions: Lyrics[];
 }
 
+export interface SimilarRef {
+  id: string;
+  /**
+   * The song's title when the tile opened, for the title bar after a reload.
+   */
+  title?: string;
+}
+
+interface SimilarSaved {
+  songs: SimilarSong[];
+}
+
 export type StoredPage = {
   /**
    * When the tile loaded.
@@ -81,6 +94,7 @@ export type StoredPage = {
   | { kind: "album"; ref: AlbumRef; saved?: AlbumSaved }
   | { kind: "credits"; ref: CreditsRef; saved?: CreditsSaved }
   | { kind: "lyrics"; ref: LyricsRef; saved?: LyricsSaved }
+  | { kind: "similar"; ref: SimilarRef; saved?: SimilarSaved }
 );
 
 function idsOf(songs: readonly Song[]) {
@@ -378,7 +392,65 @@ export class LyricsPage {
   }
 }
 
-export type BrowsePage = ArtistPage | AlbumPage | CreditsPage | LyricsPage;
+/**
+ * A Similar songs tile: the songs that ListenBrainz users listen to with the song.
+ * They load from a click, and stay after a reload.
+ */
+export class SimilarPage {
+  readonly kind = "similar";
+  readonly key: string;
+  readonly ref: SimilarRef;
+  #browse: BrowseService;
+
+  @tracked songs: Promise<SimilarSong[]> | undefined;
+
+  saved: SimilarSaved | undefined;
+  at = Date.now();
+
+  constructor(browse: BrowseService, ref: SimilarRef, saved?: SimilarSaved) {
+    this.#browse = browse;
+    this.ref = ref;
+    this.key = SimilarPage.keyOf(ref);
+
+    if (saved) {
+      this.saved = saved;
+      this.songs = Promise.resolve(saved.songs);
+    }
+  }
+
+  static keyOf(ref: SimilarRef) {
+    return `similar:${ref.id}`;
+  }
+
+  get title() {
+    const title = this.#browse.songs.get(this.ref.id)?.title ?? this.ref.title;
+
+    return title ? `Similar to ${title}` : "Similar songs";
+  }
+
+  get loaded() {
+    return this.songs !== undefined;
+  }
+
+  load = () => {
+    const songs = this.#browse.similar.of(this.ref.id);
+
+    this.songs = songs;
+    void this.#keep(songs);
+  };
+
+  async #keep(songs: Promise<SimilarSong[]>) {
+    try {
+      this.saved = { songs: await songs };
+      this.at = Date.now();
+      this.#browse.save();
+    } catch {
+      /* The tile shows the error, and the last saved songs stay for the next reload. */
+    }
+  }
+}
+
+export type BrowsePage = ArtistPage | AlbumPage | CreditsPage | LyricsPage | SimilarPage;
 
 function openPage(browse: BrowseService, page: StoredPage): BrowsePage {
   switch (page.kind) {
@@ -390,6 +462,8 @@ function openPage(browse: BrowseService, page: StoredPage): BrowsePage {
       return new CreditsPage(browse, page.ref, page.saved);
     case "lyrics":
       return new LyricsPage(browse, page.ref, page.saved);
+    case "similar":
+      return new SimilarPage(browse, page.ref, page.saved);
   }
 }
 

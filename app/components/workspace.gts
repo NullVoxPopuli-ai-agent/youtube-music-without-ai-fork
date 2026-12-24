@@ -12,6 +12,7 @@ import { ListSettings } from "#components/list-settings.gts";
 import { NowPlaying } from "#components/now-playing.gts";
 import { PlayHistory } from "#components/play-history.gts";
 import { SearchResults } from "#components/search-results.gts";
+import { SimilarSongs } from "#components/similar-songs.gts";
 import { SkipHistory } from "#components/skip-history.gts";
 import { SongCredits } from "#components/song-credits.gts";
 import { SongLyrics } from "#components/song-lyrics.gts";
@@ -30,6 +31,7 @@ import type {
   BrowsePage,
   CreditsPage,
   LyricsPage,
+  SimilarPage,
 } from "#utils/browse-pages.ts";
 
 type Pane = "now-playing" | OptionalTile | BrowsePage;
@@ -136,8 +138,8 @@ const PaneTile: TOC<{
         data-pane={{page.key}}
       >
         {{#let
-          (artistOf page) (albumOf page) (creditsOf page) (lyricsOf page)
-          as |artist album credits lyrics|
+          (artistOf page) (albumOf page) (creditsOf page) (lyricsOf page) (similarOf page)
+          as |artist album credits lyrics similar|
         }}
           {{#if artist}}
             <ArtistView @page={{artist}} />
@@ -147,6 +149,8 @@ const PaneTile: TOC<{
             <SongCredits @page={{credits}} />
           {{else if lyrics}}
             <SongLyrics @page={{lyrics}} />
+          {{else if similar}}
+            <SimilarSongs @page={{similar}} />
           {{/if}}
         {{/let}}
       </Tile>
@@ -258,6 +262,10 @@ function creditsOf(page: BrowsePage): CreditsPage | undefined {
 
 function lyricsOf(page: BrowsePage): LyricsPage | undefined {
   return page.kind === "lyrics" ? page : undefined;
+}
+
+function similarOf(page: BrowsePage): SimilarPage | undefined {
+  return page.kind === "similar" ? page : undefined;
 }
 
 function pageOf(pane: Pane): BrowsePage | undefined {

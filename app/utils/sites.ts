@@ -8,6 +8,7 @@ export const SITES = {
   Google: "https://www.google.com",
   MusicBrainz: "https://musicbrainz.org",
   LRCLIB: "https://lrclib.net",
+  ListenBrainz: "https://listenbrainz.org",
   Ammit: "https://github.com/CappyT/ammit",
 } as const;
 

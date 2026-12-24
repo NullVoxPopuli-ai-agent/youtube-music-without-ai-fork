@@ -12,6 +12,7 @@ import {
   CreditsPage,
   LyricsPage,
   pageOf,
+  SimilarPage,
   type StoredPage,
 } from "#utils/browse-pages.ts";
 import { creditsOfDescription } from "#utils/credits.ts";
@@ -32,6 +33,7 @@ import type AccountService from "#services/account.ts";
 import type CreditsService from "#services/credits.ts";
 import type ErrorsService from "#services/errors.ts";
 import type LyricsService from "#services/lyrics.ts";
+import type SimilarService from "#services/similar.ts";
 import type SongsService from "#services/songs.ts";
 import type VersionsService from "#services/versions.ts";
 
@@ -69,11 +71,12 @@ export default class BrowseService extends Service {
   @service declare credits: CreditsService;
   @service declare errors: ErrorsService;
   @service declare lyrics: LyricsService;
+  @service declare similar: SimilarService;
   @service declare songs: SongsService;
   @service declare versions: VersionsService;
 
   /**
-   * The open Artist, Album, Song credits, and Lyrics tiles, in the order that they opened, which is also
+   * The open Artist, Album, Song credits, Lyrics, and Similar songs tiles, in the order that they opened, which is also
    * their order in the saved layout. A reload keeps them with what they showed,
    * for 30 days after they loaded.
    */
@@ -109,6 +112,12 @@ export default class BrowseService extends Service {
     const ref = { id, title: this.songs.get(id)?.title };
 
     this.#open(this.#find(LyricsPage.keyOf(ref)) ?? new LyricsPage(this, ref));
+  };
+
+  openSimilar = (id: string) => {
+    const ref = { id, title: this.songs.get(id)?.title };
+
+    this.#open(this.#find(SimilarPage.keyOf(ref)) ?? new SimilarPage(this, ref));
   };
 
   close = (page: BrowsePage) => {
