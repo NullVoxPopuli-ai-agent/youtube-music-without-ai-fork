@@ -32,7 +32,14 @@ export default class HomeService extends Service {
    * starts, once the user has accepted the privacy policy.
    */
   loadDiscover = () => {
-    this.discover ??= popularRecordings();
+    if (this.discover) return;
+
+    this.discover = popularRecordings();
+
+    /**
+     * The shelf shows the error. Without the Home tile, nothing reads it.
+     */
+    this.discover.catch(() => undefined);
   };
 
   /**
