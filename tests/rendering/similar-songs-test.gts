@@ -8,6 +8,11 @@ import { SimilarPage } from "#utils/browse-pages.ts";
 import type BrowseService from "#services/browse.ts";
 import type SearchService from "#services/search.ts";
 
+/**
+ * A cover that loads: a missing file would turn into an empty box.
+ */
+const COVER = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
 module("Rendering | similar songs", function (hooks) {
   setupRenderingTest(hooks);
 
@@ -28,7 +33,7 @@ module("Rendering | similar songs", function (hooks) {
       { id: "djV11Xbc914", title: "Take On Me" },
       {
         songs: [
-          { id: "1", title: "Africa", artist: "Toto", album: "Toto IV", cover: "/africa.jpg" },
+          { id: "1", title: "Africa", artist: "Toto", album: "Toto IV", cover: COVER },
           { id: "2", title: "Tainted Love", artist: "Soft Cell" },
         ],
       },
@@ -38,7 +43,7 @@ module("Rendering | similar songs", function (hooks) {
 
     assert.dom("[data-test-similar-song]").exists({ count: 2 });
     assert.dom("[data-test-similar-song='1']").hasText("Africa Toto · Toto IV");
-    assert.dom("[data-test-similar-song='1'] img").hasAttribute("src", "/africa.jpg");
+    assert.dom("[data-test-similar-song='1'] img").hasAttribute("src", COVER);
     assert.dom("[data-test-similar-song='2'] img").doesNotExist();
 
     await click("[data-test-similar-song='2']");

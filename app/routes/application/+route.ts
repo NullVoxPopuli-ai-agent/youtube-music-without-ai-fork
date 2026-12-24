@@ -6,6 +6,7 @@ import { setupTabster } from "ember-primitives/tabster";
 import { PARAMS } from "#utils/params.ts";
 
 import type HomeService from "#services/home.ts";
+import type LibraryService from "#services/library.ts";
 import type PolicyService from "#services/policy.ts";
 
 /**
@@ -15,6 +16,7 @@ import type PolicyService from "#services/policy.ts";
  */
 export default class ApplicationRoute extends Route {
   @service declare home: HomeService;
+  @service declare library: LibraryService;
   @service declare policy: PolicyService;
 
   queryParams = {
@@ -24,7 +26,13 @@ export default class ApplicationRoute extends Route {
   };
 
   async beforeModel() {
-    if (this.policy.accepted) this.home.loadDiscover();
+    if (this.policy.accepted) {
+      this.home.loadDiscover();
+      /**
+       * The tab keeps the sign-in through a reload, so the open library tiles load again.
+       */
+      this.library.loadShown();
+    }
 
     await setupTabster(this);
   }

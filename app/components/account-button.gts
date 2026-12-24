@@ -3,15 +3,11 @@ import { service } from "@ember/service";
 
 import { Button } from "nvp.ui/button";
 
-import { LIBRARY_TILES } from "#services/tiles.ts";
-
 import type AccountService from "#services/account.ts";
 import type LibraryService from "#services/library.ts";
-import type { LibrarySection } from "#services/library.ts";
 import type LocalDataService from "#services/local-data.ts";
 import type RadioService from "#services/radio.ts";
 import type RatingsService from "#services/ratings.ts";
-import type TilesService from "#services/tiles.ts";
 
 /**
  * Sign-in for thumbs up and thumbs down. Without it, the radio still skips songs.
@@ -21,7 +17,6 @@ export class AccountButton extends Component {
   @service("local-data") declare localData: LocalDataService;
   @service declare radio: RadioService;
   @service declare ratings: RatingsService;
-  @service declare tiles: TilesService;
 
   /**
    * After the sign-in, the open library tiles and the rating of the song that plays load.
@@ -38,9 +33,7 @@ export class AccountButton extends Component {
       return;
     }
 
-    for (const tile of LIBRARY_TILES) {
-      if (this.tiles.shows(tile)) this.library.load(tile as LibrarySection);
-    }
+    this.library.loadShown();
 
     const current = this.radio.current;
 

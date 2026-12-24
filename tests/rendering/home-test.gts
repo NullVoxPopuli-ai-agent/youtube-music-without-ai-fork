@@ -7,6 +7,11 @@ import { Home } from "#components/home.gts";
 import type HomeService from "#services/home.ts";
 import type SearchService from "#services/search.ts";
 
+/**
+ * A cover that loads: a missing file would turn into an empty box.
+ */
+const COVER = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
 module("Rendering | home", function (hooks) {
   setupRenderingTest(hooks);
 
@@ -25,7 +30,7 @@ module("Rendering | home", function (hooks) {
     home.discover = Promise.resolve({
       from: "week",
       songs: [
-        { title: "SWIM", artist: "BTS", cover: "/cover.jpg" },
+        { title: "SWIM", artist: "BTS", cover: COVER },
         { title: "Golden", artist: "HUNTR/X" },
       ],
     });
@@ -33,7 +38,7 @@ module("Rendering | home", function (hooks) {
     await render(<template><Home /></template>);
 
     assert.dom("[data-test-popular-card]").exists({ count: 2 });
-    assert.dom("[data-test-popular-card='SWIM'] img").hasAttribute("src", "/cover.jpg");
+    assert.dom("[data-test-popular-card='SWIM'] img").hasAttribute("src", COVER);
 
     await click("[data-test-popular-card='Golden']");
 
