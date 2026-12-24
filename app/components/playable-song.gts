@@ -1,9 +1,11 @@
 import Component from "@glimmer/component";
 import { service } from "@ember/service";
 
+import { LevelBars } from "#components/level-bars.gts";
 import { SongActions } from "#components/song-actions.gts";
 import { SongRow } from "#components/song-row.gts";
 import { clock } from "#utils/clock.ts";
+import PauseIcon from "~icons/material-symbols/pause-rounded";
 import PlayIcon from "~icons/material-symbols/play-arrow-rounded";
 
 import type RadioService from "#services/radio.ts";
@@ -38,14 +40,24 @@ interface Signature {
 
 /**
  * A song row that plays when clicked, with the ⋮ menu. A song that the radio skips does not play.
+ * The song that the radio has now shows level bars and Pause on its cover, and a click pauses it.
  */
 export class PlayableSong extends Component<Signature> {
   @service declare radio: RadioService;
 
+  get current() {
+    return this.radio.current === this.args.id;
+  }
+
+  get pausing() {
+    return this.current && this.radio.playing;
+  }
+
   get label() {
     const title = (this.radio.songs.get(this.args.id) ?? this.args.song)?.title;
+    const action = this.pausing ? "Pause" : "Play";
 
-    return title ? `Play ${title}` : "Play";
+    return title ? `${action} ${title}` : action;
   }
 
   get duration() {
@@ -55,7 +67,8 @@ export class PlayableSong extends Component<Signature> {
   }
 
   play = () => {
-    if (this.args.onPlay) this.args.onPlay();
+    if (this.current) this.radio.togglePlay();
+    else if (this.args.onPlay) this.args.onPlay();
     else this.radio.playNow(this.args.id);
   };
 
@@ -79,12 +92,19 @@ export class PlayableSong extends Component<Signature> {
         {{#unless skipped}}
           <button
             type="button"
-            class="play"
+            class="play {{if this.current 'current'}}"
             aria-label={{this.label}}
             data-test-play={{@id}}
             {{on "click" this.play}}
           >
-            <PlayIcon aria-hidden="true" />
+            {{#if this.current}}
+              <LevelBars class="levels" @bars="few" @playing={{this.radio.playing}} />
+            {{/if}}
+            {{#if this.pausing}}
+              <PauseIcon class="icon" aria-hidden="true" />
+            {{else}}
+              <PlayIcon class="icon" aria-hidden="true" />
+            {{/if}}
           </button>
         {{/unless}}
       </:cover>
@@ -135,8 +155,20 @@ export class PlayableSong extends Component<Signature> {
       }
 
       .playable:hover .play,
-      .play:focus-visible {
+      .play:focus-visible,
+      .play.current {
         opacity: 1;
+      }
+
+      .levels {
+        position: absolute;
+        inset: 0;
+        opacity: 0.35;
+        --level-color: white;
+      }
+
+      .icon {
+        position: relative;
       }
 
       .controls {
